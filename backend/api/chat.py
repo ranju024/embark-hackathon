@@ -18,7 +18,7 @@ from scheduling.services import get_next_pickup
 from subscriptions.models import BulkPickupRequest
 from subscriptions.services import get_active_subscription
 
-from .chat_models import ChatMessage
+from .chat_models import ChatConversation, ChatMessage
 from .prompts import build_system_prompt
 from .throttles import ChatRateThrottle
 
@@ -130,23 +130,65 @@ def clean_history(raw_history):
             cleaned.append({"role": role, "content": content[:MAX_MESSAGE_CHARS]})
     return cleaned
 
-
-def _history_response(request):
-    if not request.user.is_authenticated:
-        return Response({"messages": []})
-    rows = list(ChatMessage.objects.filter(user=request.user).order_by("-id")[:HISTORY_RETURNED])
-    rows.reverse()
+def _conversation_list(request):
+    conversations = ChatConversation.objects.filter(user=request.user).order_by("-updated_at")
     return Response({
-        "messages": [
-            {"id": m.id, "role": m.role, "content": m.content, "created_at": m.created_at}
-            for m in rows
+        "conversations": [
+            {
+                "id": c.id,
+                "title": c.title,
+                "updated_at": c.updated_at,
+                "last_message": c.messages.order_by("-id").values_list("content", flat=True).first() or "",
+            }
+            for c in conversations
         ]
     })
 
 
-def _clear_history(request):
-    if request.user.is_authenticated:
-        ChatMessage.objects.filter(user=request.user).delete()
+def _conversation_history(request, conversation_id):
+    conversation = ChatConversation.objects.filter(
+        user=request.user, id=conversation_id
+    ).first()
+
+    if not conversation:
+        return Response({"error": "Conversation not found."}, status=404)
+
+    rows = conversation.messages.order_by("-id")[:HISTORY_RETURNED]
+    rows = list(reversed(rows))
+
+    return Response({
+        "conversation": {
+            "id": conversation.id,
+            "title": conversation.title,
+        },
+        "messages": [
+            {
+                "id": m.id,
+                "role": m.role,
+                "content": m.content,
+                "created_at": m.created_at,
+            }
+            for m in rows
+        ],
+    })
+
+
+def _create_conversation(request):
+    conversation = ChatConversation.objects.create(user=request.user)
+    return Response({
+        "id": conversation.id,
+        "title": conversation.title,
+    }, status=201)
+
+
+def _delete_conversation(request, conversation_id):
+    deleted, _ = ChatConversation.objects.filter(
+        user=request.user, id=conversation_id
+    ).delete()
+
+    if not deleted:
+        return Response({"error": "Conversation not found."}, status=404)
+
     return Response(status=204)
 
 
@@ -154,15 +196,35 @@ def _answer(request):
     user_message = request.data.get("message", "")
     if not isinstance(user_message, str) or not user_message.strip():
         return Response({"error": "message is required"}, status=400)
-    user_message = user_message.strip()[:MAX_MESSAGE_CHARS]
 
+    user_message = user_message.strip()[:MAX_MESSAGE_CHARS]
     user = request.user if request.user.is_authenticated else None
     is_staff = bool(user and user.is_staff)
 
+    conversation = None
+
     if user is not None:
-        # Logged in: the server's saved conversation is the source of truth.
-        recent = list(ChatMessage.objects.filter(user=user).order_by("-id")[:MAX_HISTORY_MESSAGES])
-        history = [{"role": m.role, "content": m.content[:MAX_MESSAGE_CHARS]} for m in reversed(recent)]
+        conversation_id = request.data.get("conversation_id")
+
+        if conversation_id:
+            conversation = ChatConversation.objects.filter(
+                user=user, id=conversation_id
+            ).first()
+
+            if not conversation:
+                return Response({"error": "Conversation not found."}, status=404)
+        else:
+            conversation = ChatConversation.objects.create(user=user)
+
+        recent = list(
+            ChatMessage.objects.filter(
+                user=user, conversation=conversation
+            ).order_by("-id")[:MAX_HISTORY_MESSAGES]
+        )
+        history = [
+            {"role": m.role, "content": m.content[:MAX_MESSAGE_CHARS]}
+            for m in reversed(recent)
+        ]
         last_at = recent[0].created_at if recent else None
         is_first = last_at is None or timezone.now() - last_at > GREET_AFTER
     else:
@@ -171,6 +233,7 @@ def _answer(request):
 
     household = None
     first_name = None
+
     if is_staff:
         first_name = (user.first_name or "").strip() or user.username
     elif user is not None:
@@ -185,6 +248,7 @@ def _answer(request):
         today_text=f"{timezone.localdate():%A, %B %d, %Y}",
         is_admin=bool(user and user.is_superuser),
     )
+
     if is_staff:
         system_content += "\nWORK SUMMARY:\n" + build_staff_context(user)
     elif household is not None:
@@ -195,42 +259,82 @@ def _answer(request):
     messages.append({"role": "user", "content": user_message})
 
     try:
-        completion = _ai_client.chat.completions.create(model=AI_MODEL, messages=messages, max_tokens=500)
+        completion = _ai_client.chat.completions.create(
+            model=AI_MODEL, messages=messages, max_tokens=500
+        )
         reply = (completion.choices[0].message.content or "").strip()
     except Exception:
         logger.exception("AI chat request failed")
-        return Response({"error": "The assistant is unavailable right now. Please try again shortly."}, status=502)
+        return Response({
+            "error": "The assistant is unavailable right now. Please try again shortly."
+        }, status=502)
 
     if not reply:
-        # Reasoning models can burn the whole token budget thinking and return nothing.
         logger.warning("AI model returned an empty reply (model=%s)", AI_MODEL)
-        return Response({"error": "The assistant didn't produce an answer. Please try rephrasing."}, status=502)
+        return Response({
+            "error": "The assistant didn't produce an answer. Please try rephrasing."
+        }, status=502)
 
     if user is not None:
         with transaction.atomic():
-            ChatMessage.objects.create(user=user, role="user", content=user_message)
-            ChatMessage.objects.create(user=user, role="assistant", content=reply)
+            ChatMessage.objects.create(
+                user=user, conversation=conversation,
+                role="user", content=user_message
+            )
+            ChatMessage.objects.create(
+                user=user, conversation=conversation,
+                role="assistant", content=reply
+            )
+
+            if conversation.messages.count() == 2:
+                conversation.title = user_message[:77] + ("..." if len(user_message) > 80 else "")
+            conversation.save(update_fields=["title", "updated_at"])
+
             stale = list(
-                ChatMessage.objects.filter(user=user).order_by("-id").values_list("id", flat=True)[KEEP_PER_USER:]
+                ChatMessage.objects.filter(user=user)
+                .order_by("-id")
+                .values_list("id", flat=True)[KEEP_PER_USER:]
             )
             if stale:
                 ChatMessage.objects.filter(id__in=stale).delete()
 
-    return Response({"reply": reply})
+    return Response({
+        "reply": reply,
+        "conversation_id": conversation.id if conversation else None,
+        "title": conversation.title if conversation else None,
+    })
 
 
 @api_view(["GET", "POST", "DELETE"])
 @permission_classes([AllowAny])
 @throttle_classes([ChatRateThrottle])
 def chat(request):
-    """
-    GET    /api/chat/  -> the logged-in user's saved conversation
-    POST   /api/chat/  -> send a message, get a reply (saved for logged-in users)
-    DELETE /api/chat/  -> clear the saved conversation
-    The role (resident or staff) always comes from the account, never from the request.
-    """
     if request.method == "GET":
-        return _history_response(request)
+        if not request.user.is_authenticated:
+            return Response({"messages": []})
+
+        conversation_id = request.query_params.get("conversation_id")
+        if conversation_id:
+            return _conversation_history(request, conversation_id)
+
+        return _conversation_list(request)
+
     if request.method == "DELETE":
-        return _clear_history(request)
+        conversation_id = request.data.get("conversation_id")
+        if not request.user.is_authenticated or not conversation_id:
+            return Response({"error": "conversation_id is required."}, status=400)
+        return _delete_conversation(request, conversation_id)
+
     return _answer(request)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([AllowAny])
+def conversations(request):
+    if not request.user.is_authenticated:
+        return Response({"error": "Authentication required."}, status=401)
+
+    if request.method == "GET":
+        return _conversation_list(request)
+
+    return _create_conversation(request)
