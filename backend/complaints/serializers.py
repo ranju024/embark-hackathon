@@ -1,15 +1,18 @@
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 from compliance.models import ComplianceCheck
-from .models import Complaint
-from .services import (
-    APPEAL_WINDOW_DAYS,
-    MAX_OPEN_COMPLAINTS,
-    appeal_deadline,
-    get_review_entry,
-)
+from .models import Complaint, ComplaintPhoto
+from .services import APPEAL_WINDOW_DAYS, MAX_OPEN_COMPLAINTS, appeal_deadline, get_review_entry
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
+MAX_PHOTOS = 5
+
+
+class ComplaintPhotoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ComplaintPhoto
+        fields = ["id", "image"]
 
 
 class ComplaintSerializer(serializers.ModelSerializer):
@@ -21,33 +24,29 @@ class ComplaintSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     handled_by_username = serializers.SerializerMethodField()
     check_summary = serializers.SerializerMethodField()
+    evidence_photos = ComplaintPhotoSerializer(source="photos", many=True, read_only=True)
+    photos = serializers.ListField(child=serializers.ImageField(), write_only=True, required=False)
 
-    # Narrowed to the caller's own checks in __init__, so "doesn't exist" and
-    # "belongs to someone else" give the same error and nothing leaks.
-    compliance_check = serializers.PrimaryKeyRelatedField(
-        queryset=ComplianceCheck.objects.none(), required=False, allow_null=True
-    )
+    compliance_check = serializers.PrimaryKeyRelatedField(queryset=ComplianceCheck.objects.none(), required=False, allow_null=True)
 
     class Meta:
         model = Complaint
         fields = [
             "id", "household_display", "ward_number", "house_number", "owner_name",
             "category", "category_display", "compliance_check", "check_summary",
-            "description", "photo", "status", "status_display", "resolution_notes",
-            "handled_by_username", "created_at", "updated_at", "resolved_at",
+            "description", "photo", "photos", "evidence_photos", "status", "status_display",
+            "resolution_notes", "handled_by_username", "created_at", "updated_at", "resolved_at",
         ]
         read_only_fields = [
-            "status", "resolution_notes", "created_at", "updated_at", "resolved_at",
+            "photo", "evidence_photos", "status", "resolution_notes",
+            "created_at", "updated_at", "resolved_at",
         ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
         household = getattr(getattr(request, "user", None), "household", None) if request else None
-        self.fields["compliance_check"].queryset = (
-            ComplianceCheck.objects.filter(household=household)
-            if household else ComplianceCheck.objects.none()
-        )
+        self.fields["compliance_check"].queryset = ComplianceCheck.objects.filter(household=household) if household else ComplianceCheck.objects.none()
 
     def get_handled_by_username(self, obj):
         return obj.handled_by.username if obj.handled_by else None
@@ -71,10 +70,21 @@ class ComplaintSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Description is too long (1000 characters max).")
         return value
 
-    def validate_photo(self, value):
-        if value and value.size > MAX_PHOTO_BYTES:
-            raise serializers.ValidationError("Photo must be under 5 MB.")
-        return value
+    def validate_photos(self, photos):
+        if len(photos) > MAX_PHOTOS:
+            raise serializers.ValidationError(f"You can upload up to {MAX_PHOTOS} photos.")
+        for photo in photos:
+            if photo.size > MAX_PHOTO_BYTES:
+                raise serializers.ValidationError("Each photo must be under 5 MB.")
+        return photos
+
+    @transaction.atomic
+    def create(self, validated_data):
+        photos = validated_data.pop("photos", [])
+        complaint = super().create(validated_data)
+        for photo in photos:
+            ComplaintPhoto.objects.create(complaint=complaint, image=photo)
+        return complaint
 
     def validate(self, attrs):
         request = self.context["request"]
@@ -82,13 +92,9 @@ class ComplaintSerializer(serializers.ModelSerializer):
         if household is None:
             raise serializers.ValidationError("Register a household before filing a complaint.")
 
-        open_count = Complaint.objects.filter(
-            household=household, status__in=["open", "under_review"]
-        ).count()
+        open_count = Complaint.objects.filter(household=household, status__in=["open", "under_review"]).count()
         if open_count >= MAX_OPEN_COMPLAINTS:
-            raise serializers.ValidationError(
-                f"You already have {MAX_OPEN_COMPLAINTS} open complaints. Wait for some to be resolved before filing more."
-            )
+            raise serializers.ValidationError(f"You already have {MAX_OPEN_COMPLAINTS} open complaints. Wait for some to be resolved before filing more.")
 
         check = attrs.get("compliance_check")
         if check is None:
@@ -102,9 +108,7 @@ class ComplaintSerializer(serializers.ModelSerializer):
             if entry is None:
                 raise serializers.ValidationError({"compliance_check": "This result hasn't been reviewed yet."})
             if timezone.now() > appeal_deadline(entry):
-                raise serializers.ValidationError(
-                    {"compliance_check": f"The appeal window ({APPEAL_WINDOW_DAYS} days after review) has passed."}
-                )
+                raise serializers.ValidationError({"compliance_check": f"The appeal window ({APPEAL_WINDOW_DAYS} days after review) has passed."})
             if Complaint.objects.filter(compliance_check=check).exists():
                 raise serializers.ValidationError({"compliance_check": "This result has already been appealed."})
 

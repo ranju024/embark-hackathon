@@ -66,3 +66,11 @@ class Complaint(models.Model):
 
     def __str__(self):
         return f"{self.household} — {self.status} ({self.created_at.date()})"
+
+class ComplaintPhoto(models.Model):
+    complaint = models.ForeignKey(Complaint, on_delete=models.CASCADE, related_name="photos")
+    image = models.ImageField(upload_to="complaint_photos/%Y/%m/")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Photo for complaint #{self.complaint_id}"

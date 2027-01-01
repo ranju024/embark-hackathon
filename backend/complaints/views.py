@@ -36,7 +36,7 @@ class ComplaintViewSet(
         return [IsAuthenticated()]
 
     def get_queryset(self):
-        qs = Complaint.objects.select_related("household", "compliance_check", "handled_by")
+        qs = Complaint.objects.select_related("household", "compliance_check", "handled_by").prefetch_related("photos")
         user = self.request.user
         if not user.is_staff:
             qs = qs.filter(household__owner=user)

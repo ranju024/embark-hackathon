@@ -6,6 +6,7 @@ import {
 import { Alert, EmptyState, Field, PageHeader, Spinner, StatusPill } from "../components/ui";
 import { formatApiError } from "../lib/errors";
 import PhotoGallery from "../components/PhotoGallery";
+import { useModalBehavior } from "../lib/useCamera";
 
 const CATEGORY_OPTIONS = [
   ["missed_pickup", "Missed pickup"],
@@ -25,25 +26,23 @@ const STATUS_TABS = [
 ];
 
 function ComplaintDetails({ complaint }) {
+  const photoUrls = [
+    ...(complaint.photo ? [complaint.photo] : []),
+    ...(complaint.evidence_photos || []).map(item => item.image),
+  ];
+
   return (
     <>
-      <p style={{ marginBottom: 6 }}>{complaint.description}</p>
+      <p className="complaint-description">{complaint.description}</p>
       {complaint.check_summary && (
         <p className="list-item-meta">
-          Appeal against the {new Date(complaint.check_summary.date).toLocaleDateString()} check:{" "}
-          {complaint.check_summary.waste_type}, {complaint.check_summary.weight_kg.toFixed(2)} kg, marked{" "}
-          {complaint.check_summary.status.replace("_", " ")}.
+          Appeal against the {new Date(complaint.check_summary.date).toLocaleDateString()} check: {complaint.check_summary.waste_type}, {complaint.check_summary.weight_kg.toFixed(2)} kg, marked {complaint.check_summary.status.replace("_", " ")}.
         </p>
       )}
-      {complaint.photo && (
-        <div className="mt-sm">
-          <PhotoGallery urls={[complaint.photo]} size={140} alt="Complaint evidence" />
-        </div>
-      )}
+      {photoUrls.length > 0 && <div className="complaint-evidence"><span>Evidence ({photoUrls.length})</span><PhotoGallery urls={photoUrls} size={104} alt="Complaint evidence" /></div>}
       {complaint.resolution_notes && (
         <div className="callout">
-          <strong>Officer's response{complaint.handled_by_username ? ` (${complaint.handled_by_username})` : ""}:</strong>{" "}
-          {complaint.resolution_notes}
+          <strong>Officer's response{complaint.handled_by_username ? ` (${complaint.handled_by_username})` : ""}:</strong> {complaint.resolution_notes}
         </div>
       )}
     </>
@@ -61,7 +60,7 @@ function ResidentComplaints() {
   const [category, setCategory] = useState("missed_pickup");
   const [checkId, setCheckId] = useState("");
   const [description, setDescription] = useState("");
-  const [photo, setPhoto] = useState(null);
+  const [photos, setPhotos] = useState([]);
   const [fileKey, setFileKey] = useState(0); // changing the key clears the file input
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
@@ -91,7 +90,7 @@ function ResidentComplaints() {
         category,
         description,
         complianceCheckId: category === "appeal" ? checkId : null,
-        photo,
+        photos,
       });
       setMessage(category === "appeal" ? "Appeal submitted. An officer will review it." : "Complaint submitted. An officer will review it.");
       setDescription("");
@@ -159,8 +158,9 @@ function ResidentComplaints() {
             />
           </Field>
 
-          <Field label="Photo (optional)" hint="Up to 5 MB.">
-            <input key={fileKey} type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files[0] || null)} />
+          <Field label="Evidence photos (optional)" hint="Choose up to 5 images. Maximum 5 MB per image.">
+            <input key={fileKey} type="file" accept="image/*" multiple onChange={(e) => setPhotos(Array.from(e.target.files || []).slice(0, 5))} />
+            {photos.length > 0 && <div className="complaint-selected-photos">{photos.map((photo, i) => <span key={`${photo.name}-${i}`}>{photo.name}</span>)}</div>}
           </Field>
 
           <button type="submit" className="btn btn-primary" disabled={submitting || (isAppeal && appealable.length === 0)}>
@@ -199,20 +199,35 @@ function ResidentComplaints() {
 }
 
 /* ---------------------------------------------------------------- staff */
+function StaffComplaintCard({ complaint, onOpen }) {
+  const date = new Date(complaint.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return (
+    <article className="complaint-row">
+      <div className="complaint-row-info">
+        <h3>{complaint.category_display} on {date}</h3>
+        <p>Ward {complaint.ward_number} · House {complaint.house_number}</p>
+      </div>
+      <button type="button" className="complaint-open-btn" onClick={() => onOpen(complaint)}>Open</button>
+    </article>
+  );
+}
 
-function StaffComplaintCard({ complaint, onChanged }) {
+function StaffComplaintDetails({ complaint, onClose, onChanged }) {
+  const [current, setCurrent] = useState(complaint);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useModalBehavior(onClose);
 
-  const isAppeal = !!complaint.compliance_check;
-  const isClosed = complaint.status === "resolved" || complaint.status === "rejected";
+  const isAppeal = !!current.compliance_check;
+  const isClosed = current.status === "resolved" || current.status === "rejected";
 
-  const run = async (action) => {
+  const run = async action => {
     setBusy(true);
     setError("");
     try {
-      await action();
+      const updated = await action();
+      setCurrent(updated);
       setNotes("");
       onChanged();
     } catch (err) {
@@ -223,55 +238,44 @@ function StaffComplaintCard({ complaint, onChanged }) {
   };
 
   return (
-    <div className="card">
-      <div className="card-header">
-        <div>
-          <p className="list-item-title">Ward {complaint.ward_number} — House {complaint.house_number}</p>
-          <p className="list-item-meta">
-            {complaint.owner_name} · {complaint.category_display} · {new Date(complaint.created_at).toLocaleDateString()}
-          </p>
+    <div className="complaint-detail-overlay" role="dialog" aria-modal="true" aria-label="Complaint details" onClick={onClose}>
+      <section className="complaint-detail-modal" onClick={e => e.stopPropagation()}>
+        <div className="complaint-detail-head">
+          <div>
+            <span>COMPLAINT DETAILS</span>
+            <h2>{current.category_display}</h2>
+            <p>Ward {current.ward_number} · House {current.house_number}</p>
+          </div>
+          <button type="button" className="complaint-detail-close" onClick={onClose} aria-label="Close details">×</button>
         </div>
-        <StatusPill status={complaint.status}>{complaint.status_display}</StatusPill>
-      </div>
 
-      <ComplaintDetails complaint={complaint} />
+        <div className="complaint-detail-body">
+          <div className="complaint-detail-meta">
+            <div><span>Household owner</span><strong>{current.owner_name}</strong></div>
+            <div><span>Submitted</span><strong>{new Date(current.created_at).toLocaleString()}</strong></div>
+            <div><span>Status</span><StatusPill status={current.status}>{current.status_display}</StatusPill></div>
+          </div>
 
-      {!isClosed && (
-        <div className="stack mt">
-          {complaint.status === "open" && (
-            <div className="actions">
-              <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => run(() => startComplaintReview(complaint.id))}>
-                Start review
-              </button>
+          <ComplaintDetails complaint={current} />
+
+          {!isClosed && (
+            <div className="complaint-staff-actions">
+              {current.status === "open" && (
+                <button type="button" className="btn btn-outline" disabled={busy} onClick={() => run(() => startComplaintReview(current.id))}>Start review</button>
+              )}
+              <Field label="Your response" hint="The resident will be able to read this. Required to close the complaint.">
+                <textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={300} rows={3} />
+              </Field>
+              <div className="actions actions-stack">
+                <button type="button" className="btn btn-primary" disabled={busy || !notes.trim()} onClick={() => run(() => resolveComplaint(current.id, "resolved", notes))}>{isAppeal ? "Uphold appeal" : "Mark resolved"}</button>
+                <button type="button" className="btn btn-accent" disabled={busy || !notes.trim()} onClick={() => run(() => resolveComplaint(current.id, "rejected", notes))}>{isAppeal ? "Reject appeal" : "Reject"}</button>
+              </div>
+              {isAppeal && <small className="muted">Upholding an appeal marks the check compliant and restores the household's points.</small>}
             </div>
           )}
-          <Field label="Your response" hint="The resident will read this. It's required to close the complaint.">
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} />
-          </Field>
-          <div className="actions actions-stack">
-            <button
-              className="btn btn-primary"
-              disabled={busy || !notes.trim()}
-              onClick={() => run(() => resolveComplaint(complaint.id, "resolved", notes))}
-            >
-              {isAppeal ? "Uphold appeal" : "Mark resolved"}
-            </button>
-            <button
-              className="btn btn-accent"
-              disabled={busy || !notes.trim()}
-              onClick={() => run(() => resolveComplaint(complaint.id, "rejected", notes))}
-            >
-              {isAppeal ? "Reject appeal" : "Reject"}
-            </button>
-          </div>
-          {isAppeal && (
-            <small className="muted">
-              Upholding an appeal marks the check compliant and restores the household's points.
-            </small>
-          )}
+          <Alert kind="error">{error}</Alert>
         </div>
-      )}
-      <Alert kind="error">{error}</Alert>
+      </section>
     </div>
   );
 }
@@ -281,6 +285,7 @@ function StaffQueue() {
   const [wardInput, setWardInput] = useState("");
   const [ward, setWard] = useState("");
   const [complaints, setComplaints] = useState([]);
+  const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -300,60 +305,54 @@ function StaffQueue() {
 
   return (
     <>
-      <div className="tabs" role="tablist" aria-label="Complaint status">
-        {STATUS_TABS.map(([value, label]) => (
-          <button
-            key={value}
-            role="tab"
-            aria-selected={tab === value}
-            className={`chip${tab === value ? " active" : ""}`}
-            onClick={() => setTab(value)}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="complaint-filter-panel">
+        <div className="tabs complaint-status-tabs" role="tablist" aria-label="Filter complaints by status">
+          {STATUS_TABS.map(([value, label]) => (
+            <button key={value} type="button" role="tab" aria-selected={tab === value} className={`chip${tab === value ? " active" : ""}`} onClick={() => setTab(value)}>{label}</button>
+          ))}
+        </div>
+        <form onSubmit={e => { e.preventDefault(); setWard(wardInput.trim()); }} className="complaint-ward-filter">
+          <input type="number" min="1" max="29" value={wardInput} onChange={e => setWardInput(e.target.value)} placeholder="Ward number" aria-label="Filter by ward" />
+          <button type="submit" className="btn btn-primary">Filter</button>
+          {ward && <button type="button" className="complaint-clear-filter" onClick={() => { setWard(""); setWardInput(""); }}>Clear</button>}
+        </form>
       </div>
-
-      <form onSubmit={(e) => { e.preventDefault(); setWard(wardInput.trim()); }} className="scan-row mb">
-        <input
-          type="number" min="1" max="29" value={wardInput}
-          onChange={(e) => setWardInput(e.target.value)}
-          placeholder="Filter by ward (blank = all)"
-          aria-label="Filter by ward"
-        />
-        <button type="submit" className="btn btn-outline">Apply</button>
-      </form>
 
       <Alert kind="error">{error}</Alert>
       {loading && <Spinner />}
       {!loading && !error && (
         complaints.length === 0 ? (
-          <div className="card">
-            <EmptyState icon="check" title="Nothing here">No complaints match this filter.</EmptyState>
-          </div>
+          <div className="card"><EmptyState icon="check" title="Nothing here">No complaints match these filters.</EmptyState></div>
         ) : (
-          <div className="stack">
-            {complaints.map((c) => (
-              <StaffComplaintCard key={c.id} complaint={c} onChanged={load} />
-            ))}
+          <div className="complaint-list">
+            {complaints.map(c => <StaffComplaintCard key={c.id} complaint={c} onOpen={setSelected} />)}
           </div>
         )
       )}
+      {selected && <StaffComplaintDetails complaint={selected} onClose={() => setSelected(null)} onChanged={load} />}
     </>
   );
 }
 
 /* ----------------------------------------------------------------- page */
-
 function Complaints({ isStaff }) {
   return (
     <div className="page-container">
-      <PageHeader
-        eyebrow={isStaff ? "STAFF" : "COMPLAINTS & APPEALS"}
-        title={isStaff ? "Complaint queue" : "Complaints & appeals"}
-        subtitle={isStaff ? "Review complaints, then resolve or reject them with a note." : "Tell us about a problem, or appeal a compliance result."}
-      />
-      {isStaff ? <StaffQueue /> : <ResidentComplaints />}
+      {isStaff ? (
+        <div className="complaint-staff-page">
+          <div className="complaint-staff-banner">
+            <span>STAFF WORKSPACE</span>
+            <h1>Complaints</h1>
+            <p>Review household reports and respond to submitted complaints.</p>
+          </div>
+          <StaffQueue />
+        </div>
+      ) : (
+        <>
+          <PageHeader eyebrow="COMPLAINTS & APPEALS" title="Complaints & appeals" subtitle="Tell us about a problem, or appeal a compliance result." />
+          <ResidentComplaints />
+        </>
+      )}
     </div>
   );
 }

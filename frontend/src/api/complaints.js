@@ -13,14 +13,12 @@ export const getAppealableChecks = async () => {
   return res.data;
 };
 
-export const fileComplaint = async ({ category, description, complianceCheckId, photo }) => {
+export const fileComplaint = async ({ category, description, complianceCheckId, photos = [] }) => {
   const formData = new FormData();
   formData.append("category", category);
   formData.append("description", description);
   if (complianceCheckId) formData.append("compliance_check", complianceCheckId);
-  if (photo) formData.append("photo", photo);
-
-  const res = await api.post("/complaints/", formData, {
+  photos.forEach((photo, index) => formData.append(`photos[${index}]`, photo));  const res = await api.post("/complaints/", formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
   return res.data;
