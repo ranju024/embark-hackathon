@@ -102,7 +102,7 @@ function AppContent() {
           <Route path="/report" element={<RouteGuard {...guardProps}><MonthlyReport /></RouteGuard>} />
           <Route path="/ward-dashboard" element={<RouteGuard {...guardProps} staffOnly><WardDashboard /></RouteGuard>} />
           <Route path="/service-desk" element={<RouteGuard {...guardProps} staffOnly><ServiceDesk /></RouteGuard>} />
-          <Route path="/chat" element={<RouteGuard {...guardProps} requireLogin={false}><Chat isStaff={isStaff} /></RouteGuard>} />          <Route path="/login" element={<Login onLogin={() => setLoggedIn(true)} />} />
+          <Route path="/chat" element={<RouteGuard {...guardProps} requireLogin={false}><Chat isStaff={isStaff} /></RouteGuard>} />          
           <Route path="/login" element={<Login onLogin={() => setLoggedIn(true)} />} />
           <Route path="/register" element={<Register onLogin={() => setLoggedIn(true)} />} />
           <Route path="*" element={<div className="page-container"><h2>Page not found</h2></div>} />
