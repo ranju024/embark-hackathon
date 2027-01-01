@@ -1260,3 +1260,570 @@ h3 { font-weight: 700; letter-spacing: -0.01em; }
 .home-waste-card.dry .home-waste-items span { background: rgba(214,183,52,.15); color: #74601c; border-color: rgba(214,183,52,.16); }
 .home-waste-card.special .home-waste-items span { background: rgba(93,111,81,.11); color: #53664b; border-color: rgba(93,111,81,.12); }
 .home-waste-card.special .home-waste-body p { color: #687765; }
+
+/* Hamburger drawer */
+.drawer { width: min(350px, 88vw); padding: 24px; background: #123d2b; color: #fff; box-shadow: -12px 0 40px rgba(0,0,0,.22); }
+.drawer-head { margin-bottom: 28px; }
+.drawer-head .eyebrow { color: #f4cf45; letter-spacing: .14em; }
+.drawer .icon-btn { color: #fff; background: transparent; border-color: rgba(255,255,255,.2); }
+.drawer .icon-btn:hover { color: #123d2b; background: #f4cf45; }
+.drawer-links { gap: 8px; }
+.drawer-links .nav-link { padding: 14px 12px; color: rgba(255,255,255,.82); border-radius: 5px; transition: .2s ease; }
+.drawer-links .nav-link:hover { color: #123d2b; background: rgba(244,207,69,.9); }
+.drawer-links .nav-link.active { color: #123d2b; background: #f4cf45; }
+.drawer-footer { border-top: 1px solid rgba(255,255,255,.18); }
+.drawer-footer .btn-outline { color: #fff; border-color: rgba(255,255,255,.4); background: transparent; }
+.drawer-footer .btn-outline:hover { color: #123d2b; background: #fff; }
+.drawer-footer .btn-primary { color: #123d2b; background: #f4cf45; border-color: #f4cf45; }
+.drawer-footer .btn-primary:hover { background: #ffdf65; }
+.drawer-overlay { background: rgba(5,25,16,.65); }
+
+
+/* =========================================
+   ADMIN HOUSEHOLD DIRECTORY
+========================================= */
+
+.household-admin-page {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100vh - var(--header-height));
+  padding: 32px max(20px, calc((100% - 1160px) / 2)) 56px;
+  background: #fff;
+}
+
+.household-admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  max-width: 1160px;
+  margin: 0 auto 28px;
+  padding: 28px 32px;
+  background: #123d2b;
+  border-bottom: 6px solid #f4cf45;
+  color: #fff;
+}
+
+.household-admin-kicker,
+.household-lookup-kicker {
+  display: block;
+  margin-bottom: 12px;
+  color: #f4cf45;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+
+.household-admin-header h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  letter-spacing: -.045em;
+}
+
+.household-admin-header p {
+  margin: 7px 0 0;
+  color: rgba(255,255,255,.72);
+  font-size: .9rem;
+}
+
+.household-admin-count {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 104px;
+  min-height: 82px;
+  padding: 10px;
+  background: #f4cf45;
+  color: #123d2b;
+}
+
+.household-admin-count strong {
+  font-size: 1.8rem;
+  line-height: 1.1;
+}
+
+.household-admin-count span {
+  margin-top: 5px;
+  font-size: .58rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+.household-admin-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-areas: "main lookup";
+  align-items: start;
+  gap: 28px;
+  max-width: 1160px;
+  margin: 0 auto;
+}
+
+.household-directory-main {
+  grid-area: main;
+  min-width: 0;
+  max-width: 780px;
+}
+
+.household-directory-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.household-directory-heading h2 {
+  margin: 0;
+  color: #123d2b;
+  font-size: 1.15rem;
+}
+
+.household-directory-heading > span {
+  color: #647267;
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.household-search {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 50px;
+  margin-bottom: 20px;
+  padding: 5px 12px 5px 6px;
+  border: 1px solid #dce4dc;
+  background: #fff;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.household-search:focus-within {
+  border-color: #123d2b;
+  box-shadow: 0 0 0 3px rgba(18,61,43,.09);
+}
+
+.household-search-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  background: #f4cf45;
+  color: #123d2b;
+}
+
+.household-search input {
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.household-search input:focus {
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+}
+
+.household-table-shell {
+  overflow: hidden;
+  border: 1px solid #e1e7e1;
+  background: #fff;
+}
+
+.household-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.household-table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+.household-table thead {
+  background: #123d2b;
+  border-bottom: 3px solid #f4cf45;
+}
+
+.household-table th {
+  padding: 15px 12px;
+  color: #fff;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.household-table td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #e8ece8;
+  color: #35483c;
+  font-size: .86rem;
+  white-space: nowrap;
+}
+
+.household-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.household-table tbody tr:hover {
+  background: #fff9e5;
+}
+
+.household-table .household-owner-cell {
+  color: #123d2b;
+  font-weight: 700;
+}
+
+.household-qr-button {
+  min-height: 32px;
+  padding: 6px 11px;
+  border: 0;
+  background: #f4cf45;
+  color: #123d2b;
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+
+.household-qr-button:hover {
+  background: #ffdc65;
+  transform: translateY(-1px);
+}
+
+.household-table-footer {
+  padding: 12px 14px;
+  border-top: 1px solid #e8ece8;
+  color: #68756d;
+  font-size: .75rem;
+}
+
+.household-no-results {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 28px;
+  color: #647267;
+  text-align: center;
+}
+
+.household-no-results h3 {
+  margin: 12px 0 5px;
+  color: #123d2b;
+}
+
+.household-no-results p {
+  margin: 0;
+  font-size: .85rem;
+}
+
+/* Ward and house lookup */
+
+.household-lookup-panel {
+  grid-area: lookup;
+  padding: 24px 20px;
+  background: #f4cf45;
+  color: #123d2b;
+}
+
+.household-lookup-panel h2 {
+  margin: 0 0 8px;
+  color: #123d2b;
+  font-size: 1.35rem;
+  letter-spacing: -.035em;
+}
+
+.household-lookup-panel > p {
+  margin: 0 0 22px;
+  color: #40552f;
+  font-size: .83rem;
+  line-height: 1.5;
+}
+
+.household-lookup-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.household-lookup-panel label {
+  margin-top: 5px;
+  color: #123d2b;
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.household-lookup-panel select,
+.household-lookup-panel input {
+  min-height: 45px;
+  border: 1px solid rgba(18,61,43,.22);
+  border-radius: 0;
+  background: #fff;
+  color: #123d2b;
+}
+
+.household-lookup-panel select:focus,
+.household-lookup-panel input:focus {
+  border-color: #123d2b;
+  outline: 2px solid rgba(18,61,43,.12);
+}
+
+.household-lookup-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 0;
+  background: #123d2b;
+  color: #fff;
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .2s;
+}
+
+.household-lookup-button:hover {
+  background: #20563b;
+}
+
+.household-lookup-button span {
+  color: #f4cf45;
+  font-size: 1.2rem;
+}
+
+.household-clear-button {
+  padding: 8px;
+  border: 1px solid rgba(18,61,43,.3);
+  background: transparent;
+  color: #123d2b;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.household-clear-button:hover {
+  background: rgba(255,255,255,.35);
+}
+
+.household-active-filter {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(18,61,43,.2);
+  color: #123d2b;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+/* QR preview modal */
+
+.household-qr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8,25,16,.72);
+}
+
+.household-qr-modal {
+  width: min(100%, 410px);
+  padding: 24px;
+  background: #fff;
+  border-top: 5px solid #f4cf45;
+  box-shadow: 0 18px 60px rgba(0,0,0,.25);
+}
+
+.household-qr-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.household-qr-kicker {
+  color: #55715c;
+  font-size: .65rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.household-qr-modal-head h3 {
+  margin: 5px 0 0;
+  color: #123d2b;
+  font-size: 1.4rem;
+}
+
+.household-modal-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #e1e7e1;
+  background: #fff;
+  color: #123d2b;
+  cursor: pointer;
+}
+
+.household-modal-close:hover {
+  background: #f4cf45;
+  border-color: #f4cf45;
+}
+
+.household-qr-image {
+  display: grid;
+  place-items: center;
+  min-height: 230px;
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid #e6ebe5;
+  background: #fff;
+}
+
+.household-qr-image img {
+  display: block;
+  width: 190px;
+  height: 190px;
+  object-fit: contain;
+}
+
+.household-qr-image .qr-placeholder {
+  width: 190px;
+  height: 190px;
+}
+
+.household-qr-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid #e6ebe5;
+}
+
+.household-qr-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.household-qr-details span {
+  color: #758078;
+  font-size: .7rem;
+}
+
+.household-qr-details strong {
+  overflow-wrap: anywhere;
+  color: #123d2b;
+  font-size: .85rem;
+}
+
+/* Responsive layout: lookup stays ABOVE the table */
+
+@media (max-width: 800px) {
+  .household-admin-page {
+    padding: 22px 16px 40px;
+  }
+
+  .household-admin-header {
+    margin-bottom: 20px;
+    padding: 23px 20px;
+  }
+
+  .household-admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "lookup"
+      "main";
+    gap: 24px;
+  }
+
+  .household-directory-main {
+    max-width: none;
+  }
+
+  .household-lookup-panel {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 480px) {
+  .household-admin-header {
+    align-items: flex-start;
+    padding: 21px 16px;
+  }
+
+  .household-admin-count {
+    min-width: 76px;
+    min-height: 70px;
+  }
+
+  .household-admin-count strong {
+    font-size: 1.5rem;
+  }
+
+  .household-admin-count span {
+    font-size: .5rem;
+  }
+
+  .household-admin-header h1 {
+    font-size: 1.65rem;
+  }
+
+  .household-directory-heading h2 {
+    font-size: 1rem;
+  }
+
+  .household-lookup-panel {
+    padding: 20px 16px;
+  }
+
+  .household-qr-modal {
+    padding: 18px;
+  }
+}
+
+.household-lookup-instruction { font-weight:800; }
+.household-admin-layout { grid-template-columns:minmax(0,1fr) 320px; gap:16px; }
+.household-directory-main { max-width:none; }
+.household-lookup-panel { width:100%; }
+.household-table { display:table; width:100%; min-width:0; table-layout:fixed; }
+.household-table th,.household-table td { padding:13px 9px; }
+.household-table th:nth-child(1),.household-table td:nth-child(1) { width:15%; }
+.household-table th:nth-child(2),.household-table td:nth-child(2) { width:15%; }
+.household-table th:nth-child(3),.household-table td:nth-child(3) { width:25%; }
+.household-table th:nth-child(4),.household-table td:nth-child(4) { width:27%; }
+.household-table th:nth-child(5),.household-table td:nth-child(5) { width:18%; }
+@media(max-width:800px) {
+  .household-admin-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"lookup" "main"; gap:18px; }
+  .household-directory-main { width:100%; }
+  .household-table { display:table; width:100%; min-width:0; table-layout:fixed; }
+  .household-table th,.household-table td { padding:9px 5px; font-size:.72rem; white-space:normal; overflow-wrap:anywhere; }
+  .household-table th { font-size:.62rem; letter-spacing:0; }
+  .household-qr-button { min-height:28px; padding:5px 6px; font-size:.66rem; }
+}
+@media(max-width:480px) {
+  .household-admin-page { padding-left:10px; padding-right:10px; }
+  .household-admin-header { padding:20px 16px; }
+  .household-table th,.household-table td { padding:8px 3px; font-size:.66rem; }
+  .household-table th { font-size:.57rem; }
+  .household-qr-button { padding:4px; font-size:.61rem; }
+}
