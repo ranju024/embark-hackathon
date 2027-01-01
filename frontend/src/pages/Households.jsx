@@ -64,37 +64,28 @@ function formatPickupCountdown(nextPickup) {
 
 function pointsEntryLabel(entry) {
   if (entry.redemption) return "Reward redeemed";
-  return entry.points > 0
-    ? "Compliant waste check"
-    : "Non-compliant waste check";
+  if (entry.compliance_check) return "Waste collection points";
+  return "Points update";
 }
 
 function BadgeAndProgress({ badgeInfo }) {
   if (!badgeInfo) return null;
   const tierClass = TIER_CLASS[badgeInfo.tier] || "tier-bronze";
-
   return (
-    <div className="banner-panel">
-      <span className={`badge-pill ${tierClass}`}>
-        {badgeInfo.tier}
-      </span>
-      <div className="progress-track">
-        <div
-          className={`progress-fill ${tierClass}`}
-          style={{ width: `${badgeInfo.progress_percent}%` }}
-        />
+    <div className="resident-tier">
+      <div className="resident-tier-heading">
+        <span>Your level</span>
+        <strong>{badgeInfo.tier}</strong>
       </div>
-      <small style={{ opacity: 0.85 }}>
-        {badgeInfo.next_tier
-          ? `${badgeInfo.points_to_next_tier} points to ${badgeInfo.next_tier}`
-          : "Highest tier reached"}
-      </small>
+      <div className="resident-progress-track">
+        <div className={`resident-progress-fill ${tierClass}`} style={{ width: `${Math.min(100, Math.max(0, badgeInfo.progress_percent || 0))}%` }} />
+      </div>
     </div>
   );
 }
 
-function HouseholdQrModal({ household, onClose }) {
-  useEffect(() => {
+function HouseholdQrModal({ household, onClose, isResident = false }) {
+    useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") onClose();
     };
@@ -111,12 +102,7 @@ function HouseholdQrModal({ household, onClose }) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section
-        className="household-qr-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="household-qr-title"
-      >
+      <section className={`household-qr-modal ${isResident ? "resident-qr-modal" : ""}`} role="dialog" aria-modal="true" aria-labelledby="household-qr-title">
         <div className="household-qr-modal-head">
           <div>
             <span className="household-qr-kicker">HOUSEHOLD QR</span>
@@ -537,147 +523,108 @@ function Households({ isStaff }) {
     : sortedPoints.slice(0, HISTORY_PREVIEW);
 
   return (
-    <div className="page-container">
-      <section className="header-banner">
-        <span className="eyebrow">{greeting()}</span>
-        <h2>{myHousehold.owner_name}</h2>
-        <p style={{ marginBottom: 0 }}>
-          H.No {myHousehold.house_number} · Ward {myHousehold.ward_number}
-        </p>
+    <div className="page-container resident-dashboard">
+      <section className="resident-hero">
+        <div className="resident-hero-content">
+          <span className="resident-hero-kicker">WASTE WARRIORS</span>
+          <h2>Namaste, {myHousehold.owner_name}!</h2>
+          <h3>You are an {myHousehold.badge_info?.tier || "Eco Champion"}!</h3>
+          <p className="resident-points-earned">
+            <strong>{totalPoints}</strong> GreenPoints earned
+          </p>
+          <p className="resident-house-address">
+            <Icon name="map-pin" size={16} />
+            House {myHousehold.house_number} · Ward {myHousehold.ward_number}
+          </p>
+          <BadgeAndProgress badgeInfo={myHousehold.badge_info} />
+        </div>
+      </section>
 
-        <div className="banner-stats">
-          <div className="stat-pill">
-            <span className="stat-value">{totalPoints}</span>
-            <span className="stat-label">GreenPoints</span>
-          </div>
-          {complianceRate !== null && (
-            <div className="stat-pill">
-              <span className="stat-value">{complianceRate}%</span>
-              <span className="stat-label">Compliance rate</span>
-            </div>
-          )}
+      <section className="resident-top-grid">
+        <div className={`resident-pickup-card ${myHousehold.next_pickup?.is_delayed ? "is-delayed" : ""}`}>
+          <span className="resident-card-kicker">NEXT WASTE PICKUP</span>
+          <div className="resident-card-icon"><Icon name="calendar-days" size={24} /></div>
+          <h3>Get ready for your next pickup!</h3>
+          <p>{myHousehold.next_pickup ? formatPickupCountdown(myHousehold.next_pickup).replace(/^Next pickup:\s*/, "") : "No pickup schedule set for your ward yet."}</p>
         </div>
 
-        <BadgeAndProgress badgeInfo={myHousehold.badge_info} />
-
-        <p
-          className={`pickup-countdown ${
-            myHousehold.next_pickup?.is_delayed ? "is-delayed" : ""
-          }`}
-        >
-          <Icon name="calendar" size={16} />
-          {formatPickupCountdown(myHousehold.next_pickup)}
-        </p>
+        <button type="button" className="resident-qr-card" onClick={() => setSelectedQr(myHousehold)}>
+          <span className="resident-card-kicker">HOUSEHOLD QR</span>
+          <div className="resident-qr-preview">
+            <QrImage householdId={myHousehold.id} alt="Your household QR code" />
+          </div>
+          <span className="resident-qr-action">Show this QR to your collector</span>
+          <span className="resident-qr-fullscreen"><Icon name="maximize" size={16} /> View fullscreen</span>
+        </button>
       </section>
 
       {activeRoute && (
-        <div className="card mb">
-          <div className="card-header">
-            <span className="eyebrow">Collector on the way</span>
+        <section className="resident-tracking-section">
+          <div className="resident-section-heading">
+            <h3>Your collector is on the way!</h3>
+            <span className="resident-live-indicator"><span /> Live</span>
           </div>
-          {activeRoute.current_lat && activeRoute.current_lng ? (
-            <LiveTruckMap
-              lat={activeRoute.current_lat}
-              lng={activeRoute.current_lng}
-              label="Your collector"
-            />
+          {activeRoute.current_lat != null && activeRoute.current_lng != null ? (
+            <LiveTruckMap lat={activeRoute.current_lat} lng={activeRoute.current_lng} label="Your collector" />
           ) : (
-            <p className="muted" style={{ marginBottom: 0 }}>
-              Your collector has started their route. Waiting for their first location update.
-            </p>
+            <p className="resident-tracking-wait">Your collector has started their route. Their location will appear here shortly.</p>
           )}
-        </div>
+        </section>
       )}
 
-      <div className="dashboard-grid">
-        <div className="card">
-          <div className="card-header">
-            <span className="eyebrow">Points history</span>
-            {sortedPoints.length > 0 && (
-              <span className="muted">{sortedPoints.length} entries</span>
+      <section className="resident-points-section">
+        <div className="resident-section-heading">
+          <div>
+            <span className="resident-card-kicker">YOUR REWARDS</span>
+            <h3>Your GreenPoints</h3>
+          </div>
+          <strong className="resident-points-total">{totalPoints} <span>pts</span></strong>
+        </div>
+
+        {sortedPoints.length === 0 ? (
+          <div className="resident-empty-points">
+            <Icon name="sprout" size={28} />
+            <p>Your GreenPoints will appear here after your first waste check.</p>
+          </div>
+        ) : (
+          <div className="resident-points-list">
+            {visibleHistory.map((entry) => (
+              <div key={entry.id} className="resident-points-row">
+                <div className="resident-points-entry-icon">
+                  <Icon name={entry.redemption ? "gift" : "recycle"} size={19} />
+                </div>
+                <div className="resident-points-entry">
+                  <strong>{pointsEntryLabel(entry)}</strong>
+                  <span>{new Date(entry.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
+                </div>
+                <strong className={`resident-points-change ${entry.points < 0 ? "negative" : ""}`}>
+                  {entry.points > 0 ? "+" : ""}{entry.points} pts
+                </strong>
+              </div>
+            ))}
+            {sortedPoints.length > HISTORY_PREVIEW && (
+              <button type="button" className="resident-history-toggle" onClick={() => setShowAllHistory(value => !value)}>
+                {showAllHistory ? "Show less" : "View all points"}
+                <Icon name={showAllHistory ? "chevron-up" : "arrow-right"} size={16} />
+              </button>
             )}
           </div>
+        )}
+      </section>
 
-          {sortedPoints.length === 0 ? (
-            <EmptyState icon="star" title="No activity yet">
-              Your points will appear here after your first waste check.
-            </EmptyState>
-          ) : (
-            <>
-              {visibleHistory.map((p) => (
-                <div key={p.id} className="list-item">
-                  <div className="list-item-main">
-                    <p className="list-item-title">
-                      {pointsEntryLabel(p)}
-                    </p>
-                    <p className="list-item-meta">
-                      {new Date(p.created_at).toLocaleDateString()}
-                    </p>
-                  </div>
-                  <span
-                    className={
-                      p.points > 0
-                        ? "pill pill-success"
-                        : "pill pill-warning"
-                    }
-                  >
-                    {p.points > 0 ? "+" : ""}
-                    {p.points} pts
-                  </span>
-                </div>
-              ))}
-              {sortedPoints.length > HISTORY_PREVIEW && (
-                <div className="actions mt">
-                  <button
-                    className="btn btn-outline btn-sm"
-                    onClick={() => setShowAllHistory((v) => !v)}
-                  >
-                    {showAllHistory
-                      ? "Show fewer"
-                      : `Show all ${sortedPoints.length}`}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
+      <section className="resident-links-section">
+        <h3>Your household</h3>
+        <div className="resident-links-grid">
+          <Link to="/services"><Icon name="gift" size={20} /><span>My perks</span><Icon name="arrow-up-right" size={16} /></Link>
+          <Link to="/rewards"><Icon name="trophy" size={20} /><span>Rewards</span><Icon name="arrow-up-right" size={16} /></Link>
+          <Link to="/complaints"><Icon name="message-square" size={20} /><span>My complaints</span><Icon name="arrow-up-right" size={16} /></Link>
+          <Link to="/subscriptions"><Icon name="calendar-check" size={20} /><span>My plan</span><Icon name="arrow-up-right" size={16} /></Link>
         </div>
+      </section>
 
-        <div className="stack-lg">
-          <div className="card qr-card">
-            <div className="card-header">
-              <span className="eyebrow">Your household QR</span>
-            </div>
-            <QrImage
-              className="qr-img"
-              householdId={myHousehold.id}
-              alt="Your household QR code"
-            />
-            <p className="muted mt-sm" style={{ marginBottom: 0 }}>
-              Show this to your collector at pickup.
-            </p>
-          </div>
-
-          <div className="card">
-            <div className="card-header">
-              <span className="eyebrow">Quick links</span>
-            </div>
-            <div className="actions">
-              <Link to="/services" className="btn btn-outline btn-sm">
-                My perks
-              </Link>
-              <Link to="/rewards" className="btn btn-outline btn-sm">
-                Rewards
-              </Link>
-              <Link to="/complaints" className="btn btn-outline btn-sm">
-                Complaints
-              </Link>
-              <Link to="/subscriptions" className="btn btn-outline btn-sm">
-                Plans
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
+      {selectedQr && (
+        <HouseholdQrModal household={selectedQr} onClose={() => setSelectedQr(null)} isResident />
+      )}
     </div>
   );
 }
