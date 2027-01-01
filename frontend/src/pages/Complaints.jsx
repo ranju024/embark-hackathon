@@ -50,28 +50,55 @@ function ComplaintDetails({ complaint }) {
 }
 
 /* ------------------------------------------------------------- resident */
+function ResidentComplaintDetails({ complaint, onClose }) {
+  useModalBehavior(onClose);
+  return (
+    <div className="complaint-detail-overlay" role="dialog" aria-modal="true" aria-label="Complaint details" onClick={onClose}>
+      <section className="complaint-detail-modal" onClick={e => e.stopPropagation()}>
+        <div className="complaint-detail-head">
+          <div><span>YOUR SUBMISSION</span><h2>{complaint.category_display}</h2><p>Filed {new Date(complaint.created_at).toLocaleDateString()}</p></div>
+          <button type="button" className="complaint-detail-close" onClick={onClose} aria-label="Close details">×</button>
+        </div>
+        <div className="complaint-detail-body">
+          <div className="complaint-detail-meta">
+            <div><span>Status</span><StatusPill status={complaint.status}>{complaint.status_display}</StatusPill></div>
+            <div><span>Submitted</span><strong>{new Date(complaint.created_at).toLocaleDateString()}</strong></div>
+          </div>
+          <ComplaintDetails complaint={complaint} />
+        </div>
+      </section>
+    </div>
+  );
+}
 
 function ResidentComplaints() {
   const [complaints, setComplaints] = useState([]);
   const [appealable, setAppealable] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-
   const [category, setCategory] = useState("missed_pickup");
   const [checkId, setCheckId] = useState("");
   const [description, setDescription] = useState("");
   const [photos, setPhotos] = useState([]);
-  const [fileKey, setFileKey] = useState(0); // changing the key clears the file input
+  const [fileKey, setFileKey] = useState(0);
+  const [previews, setPreviews] = useState([]);
+  const [selected, setSelected] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const urls = photos.map(file => URL.createObjectURL(file));
+    setPreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [photos]);
 
   const load = async () => {
     try {
       const [complaintData, appealableData] = await Promise.all([getComplaints(), getAppealableChecks()]);
       setComplaints(complaintData);
       setAppealable(appealableData);
-    } catch (err) {
+    } catch {
       setLoadError("Couldn't load your complaints. Please refresh the page.");
     } finally {
       setLoading(false);
@@ -80,24 +107,19 @@ function ResidentComplaints() {
 
   useEffect(() => { load(); }, []);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setMessage("");
     setError("");
     setSubmitting(true);
     try {
-      await fileComplaint({
-        category,
-        description,
-        complianceCheckId: category === "appeal" ? checkId : null,
-        photos,
-      });
-      setMessage(category === "appeal" ? "Appeal submitted. An officer will review it." : "Complaint submitted. An officer will review it.");
+      await fileComplaint({ category, description, complianceCheckId: category === "appeal" ? checkId : null, photos });
+      setMessage(category === "appeal" ? "Your appeal has been submitted." : "Your complaint has been submitted.");
       setDescription("");
       setCheckId("");
-      setPhoto(null);
-      setFileKey((k) => k + 1);
-      load();
+      setPhotos([]);
+      setFileKey(k => k + 1);
+      await load();
     } catch (err) {
       setError(formatApiError(err, "Could not submit. Please try again."));
     } finally {
@@ -111,89 +133,64 @@ function ResidentComplaints() {
   const isAppeal = category === "appeal";
 
   return (
-    <div className="stack-lg">
-      <div className="card">
-        <div className="card-header">
-          <span className="eyebrow">File a complaint or appeal</span>
+    <div className="resident-complaints">
+      <section className="resident-complaint-form">
+        <div className="resident-form-heading">
+          <div><span>WE'RE LISTENING</span><h2>Tell us what happened.</h2><p>Report a collection issue or appeal a compliance result.</p></div>
+          <div className="resident-form-mark" aria-hidden="true">01</div>
         </div>
-        <form onSubmit={handleSubmit} className="stack">
+        <form onSubmit={handleSubmit} className="resident-form-fields">
           <Field label="What is this about?">
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              {CATEGORY_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
+            <select value={category} onChange={e => setCategory(e.target.value)}>
+              {CATEGORY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </Field>
-
-          {isAppeal && (
-            appealable.length > 0 ? (
-              <Field label="Result to appeal" hint="You can appeal within 7 days of the officer's review.">
-                <select value={checkId} onChange={(e) => setCheckId(e.target.value)} required>
-                  <option value="">Select a result</option>
-                  {appealable.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {new Date(c.checked_on).toLocaleDateString()} · {c.waste_type}, {c.weight_kg.toFixed(2)} kg
-                      (appeal by {new Date(c.appeal_deadline).toLocaleDateString()})
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            ) : (
-              <Alert kind="info">
-                No results can be appealed right now. You can appeal a non-compliant result within 7 days of it being reviewed.
-              </Alert>
-            )
-          )}
-
-          <Field
-            label={isAppeal ? "Why should this result change?" : "Describe the problem"}
-            hint="At least 10 characters."
-          >
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={4}
-              maxLength={1000}
-              required
-            />
+          {isAppeal && (appealable.length > 0 ? (
+            <Field label="Choose the result to appeal" hint="Appeals must be submitted within 7 days of review.">
+              <select value={checkId} onChange={e => setCheckId(e.target.value)} required>
+                <option value="">Select a result</option>
+                {appealable.map(c => <option key={c.id} value={c.id}>{new Date(c.checked_on).toLocaleDateString()} · {c.waste_type}, {Number(c.weight_kg).toFixed(2)} kg (appeal by {new Date(c.appeal_deadline).toLocaleDateString()})</option>)}
+              </select>
+            </Field>
+          ) : <Alert kind="info">There are no results available to appeal right now.</Alert>)}
+          <Field label={isAppeal ? "Why should this result change?" : "Describe the problem"} hint="Please include the important details. Maximum 1,000 characters.">
+            <textarea value={description} onChange={e => setDescription(e.target.value)} rows={5} maxLength={1000} minLength={10} required placeholder={isAppeal ? "Explain why you believe the result should be reviewed..." : "Tell us what happened, and where or when it happened..."} />
+            <div className="resident-character-count">{description.length}/1000</div>
           </Field>
-
-          <Field label="Evidence photos (optional)" hint="Choose up to 5 images. Maximum 5 MB per image.">
-            <input key={fileKey} type="file" accept="image/*" multiple onChange={(e) => setPhotos(Array.from(e.target.files || []).slice(0, 5))} />
-            {photos.length > 0 && <div className="complaint-selected-photos">{photos.map((photo, i) => <span key={`${photo.name}-${i}`}>{photo.name}</span>)}</div>}
+          <Field label="Add evidence photos" hint="Optional · Up to 5 images · Maximum 5 MB each">
+            <label className="resident-upload">
+              <input key={fileKey} type="file" accept="image/*" multiple onChange={e => { const selected = Array.from(e.target.files || []); setPhotos(prev => [...prev, ...selected].slice(0, 5)); }} />
+              <span className="resident-upload-icon">＋</span>
+              <span><strong>Choose photos</strong><small>JPG, PNG or other image formats</small></span>
+            </label>
+            {previews.length > 0 && <div className="resident-photo-previews">{previews.map((url, i) => <div className="resident-photo-preview" key={`${url}-${i}`}><img src={url} alt={`Selected evidence ${i + 1}`} /><button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => { setPhotos(current => current.filter((_, index) => index !== i)); setFileKey(k => k + 1); }}>×</button></div>)}</div>}
           </Field>
-
-          <button type="submit" className="btn btn-primary" disabled={submitting || (isAppeal && appealable.length === 0)}>
-            {submitting ? "Submitting..." : "Submit"}
+          <Alert kind="success">{message}</Alert>
+          <Alert kind="error">{error}</Alert>
+          <button type="submit" className="resident-submit-btn" disabled={submitting || (isAppeal && (!checkId || appealable.length === 0))}>
+            {submitting ? "Submitting..." : isAppeal ? "Submit appeal" : "Submit complaint"} <span>→</span>
           </button>
         </form>
-        <Alert kind="success">{message}</Alert>
-        <Alert kind="error">{error}</Alert>
-      </div>
+      </section>
 
-      <div>
-        <h3>Your complaints</h3>
+      <section className="resident-complaint-history">
+        <div className="resident-history-heading"><div><span>YOUR ACTIVITY</span><h2>Complaint history</h2></div><p>{complaints.length} {complaints.length === 1 ? "submission" : "submissions"}</p></div>
         {complaints.length === 0 ? (
-          <div className="card">
-            <EmptyState icon="check" title="Nothing filed">You haven't filed any complaints.</EmptyState>
-          </div>
+          <div className="resident-history-empty"><span>01</span><div><h3>Nothing filed yet.</h3><p>Your complaints and appeals will appear here after submission.</p></div></div>
         ) : (
-          <div className="stack">
-            {complaints.map((c) => (
-              <div key={c.id} className="card">
-                <div className="card-header">
-                  <div>
-                    <p className="list-item-title">{c.category_display}</p>
-                    <p className="list-item-meta">Filed {new Date(c.created_at).toLocaleDateString()}</p>
-                  </div>
-                  <StatusPill status={c.status}>{c.status_display}</StatusPill>
-                </div>
-                <ComplaintDetails complaint={c} />
-              </div>
+          <div className="resident-history-list">
+            {complaints.map((c, i) => (
+              <article className="resident-history-row" key={c.id}>
+                <div className="resident-history-number">#{i + 1}</div>
+                <div className="resident-history-info"><h3>{c.category_display}</h3><p>Filed {new Date(c.created_at).toLocaleDateString()}</p></div>
+                <StatusPill status={c.status}>{c.status_display}</StatusPill>
+                <button type="button" className="resident-history-open" onClick={() => setSelected(c)}>Open <span>↗</span></button>
+              </article>
             ))}
           </div>
         )}
-      </div>
+      </section>
+      {selected && <ResidentComplaintDetails complaint={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }
@@ -340,18 +337,18 @@ function Complaints({ isStaff }) {
     <div className="page-container">
       {isStaff ? (
         <div className="complaint-staff-page">
-          <div className="complaint-staff-banner">
-            <span>STAFF WORKSPACE</span>
-            <h1>Complaints</h1>
-            <p>Review household reports and respond to submitted complaints.</p>
-          </div>
+          <div className="complaint-staff-banner"><span>STAFF WORKSPACE</span><h1>Complaints</h1><p>Review household reports and respond to submitted complaints.</p></div>
           <StaffQueue />
         </div>
       ) : (
-        <>
-          <PageHeader eyebrow="COMPLAINTS & APPEALS" title="Complaints & appeals" subtitle="Tell us about a problem, or appeal a compliance result." />
+        <div className="resident-complaints-page">
+          <div className="resident-complaints-banner">
+            <span>WASTE WARRIORS RESIDENT SUPPORT</span>
+            <h1>Your every concern<br />deserves attention<span>.</span></h1>
+            <p>Something didn't go as planned? Let us know. We're here to help keep your neighbourhood clean.</p>
+          </div>
           <ResidentComplaints />
-        </>
+        </div>
       )}
     </div>
   );

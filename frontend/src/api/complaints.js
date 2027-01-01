@@ -18,9 +18,8 @@ export const fileComplaint = async ({ category, description, complianceCheckId, 
   formData.append("category", category);
   formData.append("description", description);
   if (complianceCheckId) formData.append("compliance_check", complianceCheckId);
-  photos.forEach((photo, index) => formData.append(`photos[${index}]`, photo));  const res = await api.post("/complaints/", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
+  photos.forEach((photo, index) => formData.append(`photos[${index}]`, photo));
+  const res = await api.post("/complaints/", formData);
   return res.data;
 };
 
