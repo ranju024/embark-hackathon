@@ -10,7 +10,7 @@ from households.models import Household
 from scheduling.models import WardSchedule
 
 from .chat import chat  # noqa: F401  (re-exported: urls.py imports it from here)
-from .models import Item
+from .models import Item, UserProfile
 from .serializers import ItemSerializer, RegisterSerializer
 
 
@@ -19,19 +19,26 @@ def health_check(request):
     """Hit this first to confirm frontend <-> backend wiring works."""
     return Response({"status": "ok", "message": "backend is alive"})
 
-
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 def me(request):
-    """
-    GET /api/auth/me/
-    Lets the frontend find out basic info about whoever's currently
-    logged in — specifically whether they're staff, since login alone
-    only returns tokens, never tells you anything ABOUT the account.
-    """
+    profile, _ = UserProfile.objects.get_or_create(
+        user=request.user,
+        defaults={"role": "resident"},
+    )
+
+    if request.user.is_staff or request.user.is_superuser:
+        role = "admin"
+    else:
+        role = profile.role
+
     return Response({
+        "id": request.user.id,
         "username": request.user.username,
+        "email": request.user.email,
         "is_staff": request.user.is_staff,
+        "is_superuser": request.user.is_superuser,
+        "role": role,
     })
 
 
