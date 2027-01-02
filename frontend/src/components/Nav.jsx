@@ -36,12 +36,14 @@ const MENUS = {
 
   collector: {
     primary: [
+      { to: "/collector-tracking", label: "My Routes", icon: "map-pin" },
       { to: "/compliance", label: "Collection", icon: "clipboard" },
       { to: "/scheduling", label: "Schedule", icon: "calendar" },
       { to: "/chat", label: "Chat", icon: "message" },
     ],
     secondary: [
       { to: "/", label: "Home", icon: "home", end: true },
+      { to: "/collector-tracking", label: "My Routes", icon: "map-pin" },
       { to: "/compliance", label: "Collection desk", icon: "clipboard" },
       { to: "/scheduling", label: "Schedule", icon: "calendar" },
       { to: "/chat", label: "Chat", icon: "message" },

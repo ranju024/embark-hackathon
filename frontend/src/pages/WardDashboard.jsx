@@ -271,7 +271,7 @@ function WardDashboard() {
                   </button>
                 </div>
               )}
-              {r.current_lat && r.current_lng && (
+              {r.is_sharing_location && r.current_lat != null && r.current_lng != null && (
                 <div className="route-map">
                   <LiveTruckMap lat={r.current_lat} lng={r.current_lng} label={`Ward ${r.ward_number}`} />
                 </div>

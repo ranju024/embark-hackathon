@@ -1,38 +1,23 @@
 import api from "../api";
 
-export const getAllRoutes = async () => {
-  const res = await api.get("/collector-routes/");
-  return res.data;
-};
+export const getAllRoutes = async () => (await api.get("/collector-routes/")).data;
 
 export const createCollectorRoute = async (wardNumber, collectorId, date) => {
-  const res = await api.post("/collector-routes/", {
-    ward_number: wardNumber,
-    collector: collectorId,
-    date,
-  });
+  const res = await api.post("/collector-routes/", { ward_number: wardNumber, collector: collectorId, date });
   return res.data;
 };
 
-export const updateRouteStatus = async (routeId, statusValue) => {
-  const res = await api.post(`/collector-routes/${routeId}/mark_status/`, { status: statusValue });
+export const updateRouteStatus = async (routeId, status) => {
+  const res = await api.post(`/collector-routes/${routeId}/mark_status/`, { status });
   return res.data;
 };
 
 export const updateRouteLocation = async (routeId, lat, lng) => {
-  const res = await api.post(`/collector-routes/${routeId}/update_location/`, {
-    current_lat: lat,
-    current_lng: lng,
-  });
+  const res = await api.post(`/collector-routes/${routeId}/update_location/`, { current_lat: lat, current_lng: lng });
   return res.data;
 };
 
-export const getMyRoutes = async () => {
-  const res = await api.get("/collector-routes/mine/");
-  return res.data;
-};
-
-export const getStaffUsers = async () => {
-  const res = await api.get("/staff-users/");
-  return res.data;
-};
+export const startLocationSharing = async (routeId) => (await api.post(`/collector-routes/${routeId}/start_sharing/`)).data;
+export const stopLocationSharing = async (routeId) => (await api.post(`/collector-routes/${routeId}/stop_sharing/`)).data;
+export const getMyRoutes = async () => (await api.get("/collector-routes/mine/")).data;
+export const getStaffUsers = async () => (await api.get("/staff-users/")).data;

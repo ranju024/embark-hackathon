@@ -19,6 +19,7 @@ import Register from "./pages/Register";
 import Scheduling from "./pages/Scheduling";
 import Compliance from "./pages/Compliance";
 import Chat from "./pages/Chat";
+import CollectorTracking from "./pages/CollectorTracking";
 import SubscriptionPlans from "./pages/SubscriptionPlans";
 import PaymentResult from "./pages/PaymentResult";
 import Onboarding from "./pages/Onboarding";
@@ -180,6 +181,11 @@ function AppContent() {
                 </RouteGuard>
               }
             />
+            <Route path="/collector-tracking" element={
+              <RouteGuard {...guardProps} allowedRoles={["collector"]}>
+                <CollectorTracking />
+              </RouteGuard>
+            } />
 
             <Route
               path="/complaints"
