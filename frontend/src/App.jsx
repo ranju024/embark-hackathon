@@ -30,6 +30,7 @@ import MonthlyReport from "./pages/MonthlyReport";
 import ServiceDesk from "./pages/ServiceDesk";
 import Complaints from "./pages/Complaints";
 import ErrorBoundary from "./components/ErrorBoundary";
+import WasteClassifier from "./pages/WasteClassifier";
 
 
 function RouteGuard({
@@ -287,6 +288,15 @@ function AppContent() {
                   requireLogin={false}
                 >
                   <Chat isStaff={isAdmin} />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/waste-classifier"
+              element={
+                <RouteGuard {...guardProps}>
+                  <WasteClassifier />
                 </RouteGuard>
               }
             />

@@ -103,4 +103,25 @@ export const sendChatMessage = async (message) => {
   return res.data.reply;
 };
 
+export const classifyWaste = async (image) => {
+  const formData = new FormData();
+  formData.append("image", image);
+
+  const res = await api.post("/ai/waste-classify/", formData);
+  return res.data;
+};
+
+export const submitWasteFeedback = async (data) => {
+  const formData = new FormData();
+
+  Object.entries(data).forEach(([key, value]) => {
+    if (value !== null && value !== undefined) {
+      formData.append(key, value);
+    }
+  });
+
+  const res = await api.post("/ai/waste-feedback/", formData);
+  return res.data;
+};
+
 export default api;

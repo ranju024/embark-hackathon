@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "rewards",
     "complaints",
     "subscriptions",
+    "ai_waste",
 ]
 
 MIDDLEWARE = [

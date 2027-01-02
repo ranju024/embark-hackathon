@@ -2506,3 +2506,368 @@ h3 { font-weight: 700; letter-spacing: -0.01em; }
   .ww-chat-input-form button { min-height:38px; }
   .ww-chat-note { font-size:.68rem; }
 }
+
+/* WASTE CLASSIFIER */
+
+.page-container.ww-classifier-page {
+  max-width: 1120px;
+  padding: 30px 24px 50px;
+}
+
+.ww-classifier-hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 24px;
+  padding: 34px 38px;
+  color: #fff;
+  background: linear-gradient(120deg, #123d2b, #205d40);
+  border-radius: 22px;
+}
+
+.ww-classifier-hero::after {
+  content: "";
+  position: absolute;
+  top: -95px;
+  right: -45px;
+  width: 250px;
+  height: 250px;
+  border: 35px solid rgba(244, 207, 69, .13);
+  border-radius: 50%;
+}
+
+.ww-classifier-kicker,
+.ww-classifier-step {
+  display: block;
+  margin-bottom: 9px;
+  color: #e8c943;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+.ww-classifier-hero h1 {
+  margin: 0 0 9px;
+  color: #fff;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+}
+
+.ww-classifier-hero p {
+  max-width: 540px;
+  margin: 0;
+  color: rgba(255,255,255,.84);
+  font-size: .92rem;
+}
+
+.ww-classifier-upload {
+  padding: 24px;
+  border-color: #e1e8df;
+  border-radius: 16px;
+}
+
+.ww-classifier-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.ww-classifier-section-heading h2,
+.ww-classifier-feedback h2 {
+  margin: 0;
+  color: #123d2b;
+  font-size: 1.2rem;
+}
+
+.ww-classifier-section-heading .ww-classifier-step {
+  margin-bottom: 5px;
+  color: #66806c;
+  font-size: .68rem;
+}
+
+.ww-classifier-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 230px;
+  padding: 18px;
+  overflow: hidden;
+  color: #123d2b;
+  background: #f5f7f1;
+  border: 1.5px dashed #bdcdbd;
+  border-radius: 13px;
+  cursor: pointer;
+  text-align: center;
+  transition: background .2s, border-color .2s;
+}
+
+.ww-classifier-drop:hover {
+  background: #fff9df;
+  border-color: #d5b52f;
+}
+
+.ww-classifier-drop img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: 9px;
+}
+
+.ww-classifier-drop input {
+  display: none;
+}
+
+.ww-classifier-drop strong {
+  font-size: .95rem;
+}
+
+.ww-classifier-drop > span:last-of-type {
+  color: #758078;
+  font-size: .78rem;
+  font-weight: 500;
+}
+
+.ww-classifier-upload-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: #123d2b;
+  background: #f4cf45;
+  border-radius: 14px;
+  font-size: 1.8rem;
+  font-weight: 500;
+}
+
+.ww-classifier-submit {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.ww-classifier-result {
+  margin-top: 30px;
+}
+
+.ww-classifier-result-grid {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 16px;
+}
+
+.ww-classifier-result-image {
+  display: grid;
+  place-items: center;
+  min-height: 260px;
+  padding: 12px;
+  overflow: hidden;
+  background: #edf1e9;
+  border: 1px solid #e1e8df;
+  border-radius: 15px;
+}
+
+.ww-classifier-result-image img {
+  width: 100%;
+  max-height: 330px;
+  object-fit: contain;
+  border-radius: 9px;
+}
+
+.ww-classifier-result-details {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 25px;
+}
+
+.ww-classifier-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #718075;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+
+.ww-classifier-result-details h3 {
+  margin: 0 0 5px;
+  color: #123d2b;
+  font-size: 1.55rem;
+}
+
+.ww-classifier-result-details > p {
+  margin: 0;
+  color: #66736a;
+  font-size: .85rem;
+}
+
+.ww-classifier-confidence {
+  height: 8px;
+  margin: 13px 0 22px;
+  overflow: hidden;
+  background: #e9eee7;
+  border-radius: 20px;
+}
+
+.ww-classifier-confidence span {
+  display: block;
+  height: 100%;
+  background: #e5bf2e;
+  border-radius: inherit;
+}
+
+.ww-classifier-bin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 15px 17px;
+  background: #f3f6ef;
+  border-left: 4px solid #f4cf45;
+  border-radius: 10px;
+}
+
+.ww-classifier-bin > span {
+  color: #68766c;
+  font-size: .76rem;
+  font-weight: 600;
+}
+
+.ww-classifier-bin strong {
+  color: #123d2b;
+  font-size: 1.2rem;
+}
+
+.ww-classifier-bin small {
+  color: #68766c;
+}
+
+.ww-classifier-guidance,
+.ww-classifier-feedback {
+  margin-top: 16px;
+  padding: 22px 24px;
+  border-radius: 15px;
+}
+
+.ww-classifier-guidance > p {
+  margin: 0;
+  color: #34443a;
+  font-size: .9rem;
+  line-height: 1.7;
+}
+
+.ww-classifier-guidance .ww-classifier-ai-guidance {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e6ebe3;
+}
+
+.ww-classifier-guidance .ww-classifier-disclaimer {
+  margin-top: 14px;
+  color: #78827a;
+  font-size: .76rem;
+}
+
+.ww-classifier-feedback h2 {
+  margin-bottom: 6px;
+}
+
+.ww-classifier-feedback > p {
+  margin-bottom: 18px;
+  color: #69766d;
+  font-size: .85rem;
+}
+
+.ww-classifier-feedback > label:not(.ww-classifier-consent) {
+  display: block;
+  margin-bottom: 7px;
+  color: #34443a;
+}
+
+.ww-classifier-feedback select {
+  max-width: 460px;
+  margin-bottom: 17px;
+}
+
+.ww-classifier-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 600px;
+  margin: 2px 0 18px;
+  color: #34443a;
+  font-size: .84rem;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.ww-classifier-consent input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: #123d2b;
+}
+
+.ww-classifier-consent small {
+  display: block;
+  margin-top: 3px;
+  color: #78827a;
+  font-size: .75rem;
+  font-weight: 400;
+}
+
+@media (max-width: 700px) {
+  .page-container.ww-classifier-page {
+    padding: 18px 14px 35px;
+  }
+
+  .ww-classifier-hero {
+    padding: 26px 22px;
+  }
+
+  .ww-classifier-upload {
+    padding: 17px;
+  }
+
+  .ww-classifier-drop {
+    min-height: 195px;
+  }
+
+  .ww-classifier-result-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ww-classifier-result-image {
+    min-height: 210px;
+  }
+
+  .ww-classifier-result-details {
+    padding: 20px;
+  }
+
+  .ww-classifier-guidance,
+  .ww-classifier-feedback {
+    padding: 19px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ww-classifier-hero {
+    padding: 23px 18px;
+  }
+
+  .ww-classifier-hero p {
+    font-size: .84rem;
+  }
+
+  .ww-classifier-section-heading h2,
+  .ww-classifier-feedback h2 {
+    font-size: 1.08rem;
+  }
+
+  .ww-classifier-section-heading {
+    align-items: flex-start;
+  }
+}
