@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
+
 import { getMe } from "./api";
 import { isLoggedIn, logout } from "./auth";
+
 import Nav from "./components/Nav";
 import Home from "./pages/Home";
 import Households from "./pages/Households";
@@ -21,97 +30,294 @@ import ServiceDesk from "./pages/ServiceDesk";
 import Complaints from "./pages/Complaints";
 import ErrorBoundary from "./components/ErrorBoundary";
 
-/**
- * requireLogin: redirect to /login if logged out (default true)
- * staffOnly:    show a "staff only" message to non-staff users
- * Waits for the /auth/me/ lookup to finish before rendering, so staff
- * never see a flash of the resident view.
- */
-function RouteGuard({ loggedIn, isStaff, staffReady, requireLogin = true, staffOnly = false, children }) {
-  if (requireLogin && !loggedIn) return <Navigate to="/login" replace />;
-  if (loggedIn && !staffReady) {
-    return <div className="page-container"><p>Loading...</p></div>;
+
+function RouteGuard({
+  loggedIn,
+  role,
+  roleReady,
+  requireLogin = true,
+  allowedRoles = null,
+  children,
+}) {
+  if (requireLogin && !loggedIn) {
+    return <Navigate to="/login" replace />;
   }
-  if (staffOnly && !isStaff) {
+
+  if (loggedIn && !roleReady) {
     return (
       <div className="page-container">
-        <h2>Staff only</h2>
-        <p>You don't have access to this page.</p>
+        <p>Loading...</p>
       </div>
     );
   }
+
+  if (
+    allowedRoles &&
+    !allowedRoles.includes(role)
+  ) {
+    return (
+      <div className="page-container">
+        <h2>Access restricted</h2>
+        <p>You do not have permission to access this page.</p>
+      </div>
+    );
+  }
+
   return children;
 }
 
+
 function AppContent() {
   const [loggedIn, setLoggedIn] = useState(isLoggedIn());
-  const [isStaff, setIsStaff] = useState(false);
-  const [staffReady, setStaffReady] = useState(!isLoggedIn());
+  const [role, setRole] = useState(null);
+  const [roleReady, setRoleReady] = useState(!isLoggedIn());
+
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    if (loggedIn) {
-      setStaffReady(false);
-      getMe()
-        .then((data) => setIsStaff(data.is_staff))
-        .catch(() => setIsStaff(false))
-        .finally(() => setStaffReady(true));
-    } else {
-      setIsStaff(false);
-      setStaffReady(true);
+    if (!loggedIn) {
+      setRole(null);
+      setRoleReady(true);
+      return;
     }
+
+    setRoleReady(false);
+
+    getMe()
+      .then((data) => {
+        setRole(data.role || "resident");
+      })
+      .catch(() => {
+        setRole(null);
+      })
+      .finally(() => {
+        setRoleReady(true);
+      });
   }, [loggedIn]);
 
-  // api.js fires this when a token refresh fails (session truly expired).
   useEffect(() => {
     const handleForcedLogout = () => {
       setLoggedIn(false);
+      setRole(null);
       navigate("/login");
     };
-    window.addEventListener("auth:logout", handleForcedLogout);
-    return () => window.removeEventListener("auth:logout", handleForcedLogout);
+
+    window.addEventListener(
+      "auth:logout",
+      handleForcedLogout
+    );
+
+    return () => {
+      window.removeEventListener(
+        "auth:logout",
+        handleForcedLogout
+      );
+    };
   }, [navigate]);
 
   const handleLogout = () => {
     logout();
     setLoggedIn(false);
+    setRole(null);
     navigate("/");
   };
 
-  const guardProps = { loggedIn, isStaff, staffReady };
+  const isAdmin = role === "admin";
+
+  const guardProps = {
+    loggedIn,
+    role,
+    roleReady,
+  };
 
   return (
     <>
-      <Nav loggedIn={loggedIn} isStaff={isStaff} ready={staffReady} onLogout={handleLogout} />
+      <Nav
+        loggedIn={loggedIn}
+        role={role}
+        ready={roleReady}
+        onLogout={handleLogout}
+      />
 
       <main className="app-main">
         <ErrorBoundary key={location.pathname}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/households" element={<RouteGuard {...guardProps}><Households isStaff={isStaff} /></RouteGuard>} />
-          <Route path="/scheduling" element={<RouteGuard {...guardProps} requireLogin={false}><Scheduling isStaff={isStaff} /></RouteGuard>} />
-          <Route path="/compliance" element={<RouteGuard {...guardProps} staffOnly><Compliance isStaff={isStaff} /></RouteGuard>} />
-          <Route path="/complaints" element={<RouteGuard {...guardProps}><Complaints isStaff={isStaff} /></RouteGuard>} />
-          <Route path="/subscriptions" element={<SubscriptionPlans />} />
-          <Route path="/subscription/payment-success" element={<RouteGuard {...guardProps}><PaymentResult outcome="success" /></RouteGuard>} />
-          <Route path="/subscription/payment-failure" element={<RouteGuard {...guardProps}><PaymentResult outcome="failure" /></RouteGuard>} />
-          <Route path="/onboarding" element={<RouteGuard {...guardProps}><Onboarding /></RouteGuard>} />
-          <Route path="/rewards" element={<RouteGuard {...guardProps}><RewardsHub /></RouteGuard>} />
-          <Route path="/services" element={<RouteGuard {...guardProps}><MyServices /></RouteGuard>} />
-          <Route path="/report" element={<RouteGuard {...guardProps}><MonthlyReport /></RouteGuard>} />
-          <Route path="/ward-dashboard" element={<RouteGuard {...guardProps} staffOnly><WardDashboard /></RouteGuard>} />
-          <Route path="/service-desk" element={<RouteGuard {...guardProps} staffOnly><ServiceDesk /></RouteGuard>} />
-          <Route path="/chat" element={<RouteGuard {...guardProps} requireLogin={false}><Chat isStaff={isStaff} /></RouteGuard>} />          
-          <Route path="/login" element={<Login onLogin={() => setLoggedIn(true)} />} />
-          <Route path="/register" element={<Register onLogin={() => setLoggedIn(true)} />} />
-          <Route path="*" element={<div className="page-container"><h2>Page not found</h2></div>} />
-        </Routes>
+          <Routes>
+            <Route
+              path="/"
+              element={<Home />}
+            />
+
+            <Route
+              path="/households"
+              element={
+                <RouteGuard {...guardProps}>
+                  <Households isStaff={isAdmin} />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/scheduling"
+              element={
+                <RouteGuard
+                  {...guardProps}
+                  requireLogin={false}
+                >
+                  <Scheduling isStaff={isAdmin} />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/compliance"
+              element={
+                <RouteGuard
+                  {...guardProps}
+                  allowedRoles={["collector", "admin"]}
+                >
+                  <Compliance role={role} />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/complaints"
+              element={
+                <RouteGuard {...guardProps}>
+                  <Complaints isStaff={isAdmin} />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/subscriptions"
+              element={<SubscriptionPlans />}
+            />
+
+            <Route
+              path="/subscription/payment-success"
+              element={
+                <RouteGuard {...guardProps}>
+                  <PaymentResult outcome="success" />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/subscription/payment-failure"
+              element={
+                <RouteGuard {...guardProps}>
+                  <PaymentResult outcome="failure" />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/onboarding"
+              element={
+                <RouteGuard {...guardProps}>
+                  <Onboarding />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/rewards"
+              element={
+                <RouteGuard {...guardProps}>
+                  <RewardsHub />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/services"
+              element={
+                <RouteGuard {...guardProps}>
+                  <MyServices />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/report"
+              element={
+                <RouteGuard {...guardProps}>
+                  <MonthlyReport />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/ward-dashboard"
+              element={
+                <RouteGuard
+                  {...guardProps}
+                  allowedRoles={["admin"]}
+                >
+                  <WardDashboard />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/service-desk"
+              element={
+                <RouteGuard
+                  {...guardProps}
+                  allowedRoles={["admin"]}
+                >
+                  <ServiceDesk />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/chat"
+              element={
+                <RouteGuard
+                  {...guardProps}
+                  requireLogin={false}
+                >
+                  <Chat isStaff={isAdmin} />
+                </RouteGuard>
+              }
+            />
+
+            <Route
+              path="/login"
+              element={
+                <Login
+                  onLogin={() => setLoggedIn(true)}
+                />
+              }
+            />
+
+            <Route
+              path="/register"
+              element={
+                <Register
+                  onLogin={() => setLoggedIn(true)}
+                />
+              }
+            />
+
+            <Route
+              path="*"
+              element={
+                <div className="page-container">
+                  <h2>Page not found</h2>
+                </div>
+              }
+            />
+          </Routes>
         </ErrorBoundary>
       </main>
     </>
   );
 }
+
 
 function App() {
   return (

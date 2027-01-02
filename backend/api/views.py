@@ -12,7 +12,7 @@ from scheduling.models import WardSchedule
 from .chat import chat  # noqa: F401  (re-exported: urls.py imports it from here)
 from .models import Item, UserProfile
 from .serializers import ItemSerializer, RegisterSerializer
-
+from .permissions import IsAdmin
 
 @api_view(["GET"])
 def health_check(request):
@@ -119,10 +119,25 @@ def ward_compliance_stats(request):
     ]
     return Response(results)
 
-
 @api_view(["GET"])
-@permission_classes([permissions.IsAdminUser])
+@permission_classes([IsAdmin])
 def staff_users(request):
-    """GET /api/staff-users/ — for the route-assignment dropdown on the ward dashboard."""
-    staff = User.objects.filter(is_staff=True).order_by("username")
-    return Response([{"id": u.id, "username": u.username} for u in staff])
+    """GET /api/staff-users/ - list collector accounts for route assignment."""
+
+    collectors = (
+        User.objects
+        .filter(
+            profile__role="collector",
+            is_staff=False,
+            is_superuser=False,
+        )
+        .order_by("username")
+    )
+
+    return Response([
+        {
+            "id": user.id,
+            "username": user.username,
+        }
+        for user in collectors
+    ])

@@ -61,7 +61,6 @@ class CollectorRoute(models.Model):
     ward_number = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(29)])
     collector = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="collector_routes",
-        limit_choices_to={"is_staff": True},
     )
     date = models.DateField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="assigned")

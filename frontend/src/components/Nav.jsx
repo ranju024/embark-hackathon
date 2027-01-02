@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  useLocation,
+} from "react-router-dom";
+
 import Icon from "./Icon";
 
-// primary   -> bottom tab bar on phones, inline links on desktop
-// secondary -> side drawer (opened with the hamburger)
+
 const MENUS = {
   guest: {
     primary: [
@@ -14,6 +18,7 @@ const MENUS = {
     ],
     secondary: [],
   },
+
   resident: {
     primary: [
       { to: "/households", label: "Dashboard", icon: "home" },
@@ -28,9 +33,24 @@ const MENUS = {
       { to: "/subscriptions", label: "Plans", icon: "card" },
     ],
   },
-  staff: {
+
+  collector: {
     primary: [
-      { to: "/compliance", label: "Check desk", icon: "clipboard" },
+      { to: "/compliance", label: "Collection", icon: "clipboard" },
+      { to: "/scheduling", label: "Schedule", icon: "calendar" },
+      { to: "/chat", label: "Chat", icon: "message" },
+    ],
+    secondary: [
+      { to: "/", label: "Home", icon: "home", end: true },
+      { to: "/compliance", label: "Collection desk", icon: "clipboard" },
+      { to: "/scheduling", label: "Schedule", icon: "calendar" },
+      { to: "/chat", label: "Chat", icon: "message" },
+    ],
+  },
+
+  admin: {
+    primary: [
+      { to: "/compliance", label: "Review", icon: "clipboard" },
       { to: "/complaints", label: "Complaints", icon: "alert" },
       { to: "/ward-dashboard", label: "Ward", icon: "chart" },
       { to: "/service-desk", label: "Desk", icon: "list" },
@@ -45,27 +65,54 @@ const MENUS = {
   },
 };
 
-const linkClass = ({ isActive }) => "nav-link" + (isActive ? " active" : "");
-const tabClass = ({ isActive }) => "tab" + (isActive ? " active" : "");
 
-export default function Nav({ loggedIn, isStaff, ready, onLogout }) {
+const linkClass = ({ isActive }) =>
+  "nav-link" + (isActive ? " active" : "");
+
+const tabClass = ({ isActive }) =>
+  "tab" + (isActive ? " active" : "");
+
+
+export default function Nav({
+  loggedIn,
+  role,
+  ready,
+  onLogout,
+}) {
   const [open, setOpen] = useState(false);
+
   const location = useLocation();
   const closeRef = useRef(null);
 
-  // While we're still finding out whether a logged-in user is staff, show
-  // just the brand, so staff never see a flash of the resident menu.
   const resolving = loggedIn && !ready;
-  const menu = !loggedIn ? MENUS.guest : isStaff ? MENUS.staff : MENUS.resident;
 
-  useEffect(() => { setOpen(false); }, [location.pathname]);
+  const menuKey = !loggedIn
+    ? "guest"
+    : role === "admin"
+      ? "admin"
+      : role === "collector"
+        ? "collector"
+        : "resident";
+
+  const menu = MENUS[menuKey];
+
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
+
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
@@ -87,9 +134,17 @@ export default function Nav({ loggedIn, isStaff, ready, onLogout }) {
           </Link>
 
           {!resolving && (
-            <nav className="header-links" aria-label="Main">
+            <nav
+              className="header-links"
+              aria-label="Main"
+            >
               {menu.primary.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={linkClass}
+                >
                   {item.label}
                 </NavLink>
               ))}
@@ -102,10 +157,22 @@ export default function Nav({ loggedIn, isStaff, ready, onLogout }) {
             <div className="header-actions">
               {!loggedIn && (
                 <>
-                  <Link to="/login" className="btn btn-outline btn-sm">Log in</Link>
-                  <Link to="/register" className="btn btn-primary btn-sm hide-on-mobile">Get started</Link>
+                  <Link
+                    to="/login"
+                    className="btn btn-outline btn-sm"
+                  >
+                    Log in
+                  </Link>
+
+                  <Link
+                    to="/register"
+                    className="btn btn-primary btn-sm hide-on-mobile"
+                  >
+                    Get started
+                  </Link>
                 </>
               )}
+
               <button
                 type="button"
                 className="icon-btn"
@@ -122,28 +189,65 @@ export default function Nav({ loggedIn, isStaff, ready, onLogout }) {
       </header>
 
       {!resolving && (
-        <nav className="tabbar" aria-label="Quick navigation">
+        <nav
+          className="tabbar"
+          aria-label="Quick navigation"
+        >
           {menu.primary.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className={tabClass}>
-              <span className="tab-icon"><Icon name={item.icon} size={20} /></span>
-              <span className="tab-label">{item.label}</span>
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={tabClass}
+            >
+              <span className="tab-icon">
+                <Icon name={item.icon} size={20} />
+              </span>
+              <span className="tab-label">
+                {item.label}
+              </span>
             </NavLink>
           ))}
         </nav>
       )}
 
-      <div className={`drawer-overlay${open ? " open" : ""}`} onClick={() => setOpen(false)} aria-hidden="true" />
-      <aside id="app-drawer" className={`drawer${open ? " open" : ""}`} aria-label="Menu" aria-hidden={!open}>
+      <div
+        className={`drawer-overlay${open ? " open" : ""}`}
+        onClick={() => setOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside
+        id="app-drawer"
+        className={`drawer${open ? " open" : ""}`}
+        aria-label="Menu"
+        aria-hidden={!open}
+      >
         <div className="drawer-head">
           <span className="eyebrow">Menu</span>
-          <button ref={closeRef} type="button" className="icon-btn" aria-label="Close menu" onClick={() => setOpen(false)}>
+
+          <button
+            ref={closeRef}
+            type="button"
+            className="icon-btn"
+            aria-label="Close menu"
+            onClick={() => setOpen(false)}
+          >
             <Icon name="x" />
           </button>
         </div>
 
-        <nav className="drawer-links" aria-label="More">
+        <nav
+          className="drawer-links"
+          aria-label="More"
+        >
           {menu.secondary.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={linkClass}
+            >
               <Icon name={item.icon} size={20} />
               {item.label}
             </NavLink>
@@ -152,13 +256,29 @@ export default function Nav({ loggedIn, isStaff, ready, onLogout }) {
 
         <div className="drawer-footer">
           {loggedIn ? (
-            <button type="button" className="btn btn-outline" onClick={handleLogout}>
-              <Icon name="logout" size={18} /> Log out
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={handleLogout}
+            >
+              <Icon name="logout" size={18} />
+              Log out
             </button>
           ) : (
             <>
-              <Link to="/login" className="btn btn-outline">Log in</Link>
-              <Link to="/register" className="btn btn-primary">Create account</Link>
+              <Link
+                to="/login"
+                className="btn btn-outline"
+              >
+                Log in
+              </Link>
+
+              <Link
+                to="/register"
+                className="btn btn-primary"
+              >
+                Create account
+              </Link>
             </>
           )}
         </div>
