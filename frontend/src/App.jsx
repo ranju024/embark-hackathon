@@ -31,6 +31,7 @@ import ServiceDesk from "./pages/ServiceDesk";
 import Complaints from "./pages/Complaints";
 import ErrorBoundary from "./components/ErrorBoundary";
 import WasteClassifier from "./pages/WasteClassifier";
+import Notifications from "./pages/Notifications";
 
 
 function RouteGuard({
@@ -186,7 +187,14 @@ function AppContent() {
               <RouteGuard {...guardProps} allowedRoles={["collector"]}>
                 <CollectorTracking />
               </RouteGuard>
-            } />
+              }
+            />
+            <Route path="/notifications" element={
+                <RouteGuard {...guardProps} allowedRoles={["collector"]}>
+                  <Notifications />
+                </RouteGuard>
+              }
+            />            
 
             <Route
               path="/complaints"

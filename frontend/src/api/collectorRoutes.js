@@ -23,3 +23,14 @@ export const getMyRoutes = async () => (await api.get("/collector-routes/mine/")
 export const getStaffUsers = async () => (await api.get("/staff-users/")).data;
 export const completeCollectorRoute = async (routeId) =>
   (await api.post(`/collector-routes/${routeId}/complete/`)).data;
+export const getMyNotifications = async () =>
+  (await api.get("/route-notifications/")).data;
+
+export const getUnreadNotificationCount = async () =>
+  (await api.get("/route-notifications/unread_count/")).data;
+
+export const markNotificationRead = async (notificationId) =>
+  (await api.post(`/route-notifications/${notificationId}/mark_read/`)).data;
+
+export const markAllNotificationsRead = async () =>
+  (await api.post("/route-notifications/mark_all_read/")).data;
