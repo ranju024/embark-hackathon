@@ -65,7 +65,7 @@ class CollectorRouteViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == "mine":
             return [permissions.IsAuthenticated()]
-        if self.action in ["start_sharing", "stop_sharing", "update_location"]:
+        if self.action in ["start_sharing", "stop_sharing", "update_location", "complete"]:
             return [IsCollector()]
         return [IsAdmin()]
 
@@ -93,6 +93,22 @@ class CollectorRouteViewSet(viewsets.ModelViewSet):
         route.current_lng = None
         route.last_location_update = None
         route.save(update_fields=["is_sharing_location", "current_lat", "current_lng", "last_location_update"])
+        return Response(CollectorRouteSerializer(route).data)
+    
+    @action(detail=True, methods=["post"])
+    def complete(self, request, pk=None):
+        route = self.get_object()
+        if route.collector_id != request.user.id:
+            return Response({"detail": "This route is not assigned to you."}, status=403)
+        if route.status not in ["assigned", "in_progress"]:
+            return Response({"detail": "This route cannot be completed."}, status=400)
+        route.status = "completed"
+        route.completed_at = timezone.now()
+        route.is_sharing_location = False
+        route.current_lat = None
+        route.current_lng = None
+        route.last_location_update = None
+        route.save(update_fields=["status", "completed_at", "is_sharing_location", "current_lat", "current_lng", "last_location_update"])
         return Response(CollectorRouteSerializer(route).data)
 
     @action(detail=True, methods=["post"])

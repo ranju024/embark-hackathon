@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMyRoutes, startLocationSharing, stopLocationSharing, updateRouteLocation } from "../api/collectorRoutes";
+import { getMyRoutes, startLocationSharing, stopLocationSharing, updateRouteLocation, completeCollectorRoute } from "../api/collectorRoutes";
 import LiveTruckMap from "../components/LiveTruckMap";
 import { Alert, EmptyState, PageHeader, Spinner, StatusPill } from "../components/ui";
 
@@ -34,7 +34,6 @@ function CollectorTracking() {
       clearIntervalFor(routeId);
       return;
     }
-
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       try {
         const updated = await updateRouteLocation(routeId, coords.latitude, coords.longitude);
@@ -53,13 +52,11 @@ function CollectorTracking() {
   const startSharing = async (route) => {
     setError("");
     setBusyId(route.id);
-
     if (!navigator.geolocation) {
       setError("Your browser does not support location sharing.");
       setBusyId(null);
       return;
     }
-
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       try {
         await startLocationSharing(route.id);
@@ -91,6 +88,23 @@ function CollectorTracking() {
     }
   };
 
+  const completeRoute = async (route) => {
+    const confirmed = window.confirm(`Mark the Ward ${route.ward_number} route as completed? This will stop location sharing.`);
+    if (!confirmed) return;
+    setError("");
+    setBusyId(route.id);
+    clearIntervalFor(route.id);
+    try {
+      const updated = await completeCollectorRoute(route.id);
+      setRoutes(prev => prev.map(item => item.id === route.id ? updated : item));
+    } catch (err) {
+      setError(err.response?.data?.detail || "Could not complete this route.");
+      await loadRoutes();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   useEffect(() => {
     loadRoutes();
     return () => Object.keys(intervals.current).forEach(clearIntervalFor);
@@ -99,7 +113,7 @@ function CollectorTracking() {
   if (loading) return <div className="page-container"><Spinner /></div>;
 
   return (
-    <div className="page-container">
+    <div className="page-container collector-tracking-page">
       <PageHeader eyebrow="Collector" title="Your collection routes" />
       {error && <Alert kind="error">{error}</Alert>}
       {routes.length === 0 ? (
@@ -107,7 +121,7 @@ function CollectorTracking() {
       ) : (
         <div className="stack-lg">
           {routes.map(route => (
-            <section className="card" key={route.id}>
+            <section className="card collector-route-card" key={route.id}>
               <div className="card-header">
                 <div>
                   <span className="eyebrow">TODAY'S ASSIGNMENT</span>
@@ -120,10 +134,20 @@ function CollectorTracking() {
                   <button type="button" className={route.is_sharing_location ? "btn btn-accent" : "btn btn-primary"} disabled={busyId === route.id} onClick={() => route.is_sharing_location ? stopSharing(route) : startSharing(route)}>
                     {busyId === route.id ? "Please wait..." : route.is_sharing_location ? "Stop location sharing" : "Start location sharing"}
                   </button>
+                  <button type="button" className="btn btn-accent" disabled={busyId === route.id} onClick={() => completeRoute(route)}>
+                    {busyId === route.id ? "Please wait..." : "Complete route"}
+                  </button>
                 </div>
               )}
               {route.is_sharing_location && <p className="list-item-meta mt-sm">Your location is being shared with the admin and households assigned to this ward.</p>}
               {route.last_location_update && <p className="list-item-meta">Last updated: {new Date(route.last_location_update).toLocaleTimeString()}</p>}
+              {route.status === "completed" && (
+                <div className="collector-route-completion mt-sm">
+                  <strong>Route completed</strong>
+                  {route.completed_at && <p className="list-item-meta">Completed on {new Date(route.completed_at).toLocaleString()}</p>}
+                </div>
+              )}
+              {route.status === "missed" && <p className="list-item-meta mt-sm">This route was marked as missed. Contact your administrator if this is incorrect.</p>}
               {route.current_lat != null && route.current_lng != null && <div className="route-map mt"><LiveTruckMap lat={route.current_lat} lng={route.current_lng} label={`Ward ${route.ward_number}`} /></div>}
             </section>
           ))}

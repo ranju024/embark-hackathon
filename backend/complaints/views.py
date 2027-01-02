@@ -73,7 +73,7 @@ class ComplaintViewSet(
             results.append({
                 "id": check.id,
                 "checked_on": timezone.localtime(check.checked_at).date().isoformat(),
-                "waste_type": check.get_waste_type_display(),
+                "waste_type": ", ".join(f"{item.category} ({item.weight_kg} kg)" for item in check.waste_items.all()) or check.waste_type or "Historical record",
                 "weight_kg": float(check.weight_kg),
                 "notes": check.notes,
                 "appeal_deadline": appeal_deadline(check.greenpointsentry).isoformat(),

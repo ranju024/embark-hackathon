@@ -42,7 +42,7 @@ class ComplianceCheckViewSet(
         queryset = (
             ComplianceCheck.objects
             .select_related("household", "collector")
-            .prefetch_related("photos")
+            .prefetch_related("photos", "waste_items")
             .order_by("-checked_at", "-id")
         )
 

@@ -21,3 +21,5 @@ export const startLocationSharing = async (routeId) => (await api.post(`/collect
 export const stopLocationSharing = async (routeId) => (await api.post(`/collector-routes/${routeId}/stop_sharing/`)).data;
 export const getMyRoutes = async () => (await api.get("/collector-routes/mine/")).data;
 export const getStaffUsers = async () => (await api.get("/staff-users/")).data;
+export const completeCollectorRoute = async (routeId) =>
+  (await api.post(`/collector-routes/${routeId}/complete/`)).data;

@@ -4,8 +4,10 @@ from rest_framework import generics, permissions, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from django.db.models.functions import TruncDate
+from django.utils.dateparse import parse_date
 
-from compliance.models import ComplianceCheck
+from compliance.models import ComplianceCheck, CollectionWasteItem
 from households.models import Household
 from scheduling.models import WardSchedule
 
@@ -118,6 +120,88 @@ def ward_compliance_stats(request):
         for s in stats
     ]
     return Response(results)
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAdminUser])
+def ward_analytics(request):
+    start = request.query_params.get("start_date")
+    end = request.query_params.get("end_date")
+    start_date = parse_date(start) if start else None
+    end_date = parse_date(end) if end else None
+    if start and not start_date:
+        return Response({"detail": "Invalid start_date."}, status=400)
+    if end and not end_date:
+        return Response({"detail": "Invalid end_date."}, status=400)
+    if start_date and end_date and start_date > end_date:
+        return Response({"detail": "start_date cannot be after end_date."}, status=400)
+    checks = ComplianceCheck.objects.exclude(status="pending_review")
+    if start_date:
+        checks = checks.filter(checked_at__date__gte=start_date)
+    if end_date:
+        checks = checks.filter(checked_at__date__lte=end_date)
+    ward_data = {
+        row["household__ward_number"]: row
+        for row in checks.values("household__ward_number").annotate(
+            total=Count("id"),
+            compliant=Count("id", filter=Q(status="compliant")),
+            non_compliant=Count("id", filter=Q(status="non_compliant")),
+            total_weight=Sum("weight_kg"),
+        )
+    }
+    wards = []
+    for number in range(1, 30):
+        row = ward_data.get(number, {})
+        total = row.get("total", 0)
+        compliant = row.get("compliant", 0)
+        wards.append({
+            "ward_number": number,
+            "total": total,
+            "compliant": compliant,
+            "non_compliant": row.get("non_compliant", 0),
+            "compliance_rate": round(compliant / total * 100) if total else None,
+            "total_weight_kg": float(row.get("total_weight") or 0),
+        })
+    summary = checks.aggregate(
+        total=Count("id"),
+        compliant=Count("id", filter=Q(status="compliant")),
+        non_compliant=Count("id", filter=Q(status="non_compliant")),
+        total_weight=Sum("weight_kg"),
+    )
+    trends = [
+        {
+            "date": row["day"].isoformat(),
+            "collections": row["collections"],
+            "weight_kg": float(row["weight"] or 0),
+        }
+        for row in checks.annotate(day=TruncDate("checked_at"))
+        .values("day")
+        .annotate(collections=Count("id"), weight=Sum("weight_kg"))
+        .order_by("day")
+    ]
+    categories = [
+        {
+            "category": row["category"],
+            "weight_kg": float(row["weight"] or 0),
+            "collections": row["collections"],
+        }
+        for row in CollectionWasteItem.objects.filter(compliance_check__in=checks)
+        .values("category")
+        .annotate(weight=Sum("weight_kg"), collections=Count("compliance_check", distinct=True))
+        .order_by("-weight")
+    ]
+    total = summary["total"]
+    return Response({
+        "summary": {
+            "total_collections": total,
+            "compliant": summary["compliant"],
+            "non_compliant": summary["non_compliant"],
+            "compliance_rate": round(summary["compliant"] / total * 100) if total else None,
+            "total_weight_kg": float(summary["total_weight"] or 0),
+        },
+        "wards": wards,
+        "trends": trends,
+        "categories": categories,
+    })
 
 @api_view(["GET"])
 @permission_classes([IsAdmin])
